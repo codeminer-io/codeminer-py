@@ -15,7 +15,7 @@ from typing import Union
 import pandas as pd
 import requests
 
-from ._config import _resolve, _resolve_raw, _unset
+from ._config import _resolve, _resolve_raw, _resolve_version, _unset
 from ._helpers import _api_request, _collect_codes, _get_base_url
 from .exceptions import CodeMinerError
 
@@ -44,7 +44,9 @@ def DESCRIPTION(
         Code type to search (e.g. ``"ICD-10"``, ``"SNOMED CT"``). Falls back to
         ``config.type`` if not provided.
     lookup_version : str
-        Version of the lookup table to use.
+        Version of the lookup table to use. ``"latest"`` (the default)
+        means ``config.lookup_version`` for this code type, else the latest
+        registered version.
     ignore_case : bool
         Whether pattern matching should be case-insensitive.
     preferred_description_only : bool
@@ -69,7 +71,7 @@ def DESCRIPTION(
     >>> DESCRIPTION("diabet", type="SNOMED CT", ignore_case=True)
     """
     type = _resolve(type, "type")
-    lookup_version = _resolve(lookup_version, "lookup_version", "latest")
+    lookup_version = _resolve_version(lookup_version, "lookup_version", type)
     col_filters = _resolve_raw(col_filters, "col_filters")
 
     body_params = {
@@ -106,7 +108,9 @@ def CODES_LIKE(
     type : str | None
         Code type to search.
     lookup_version : str
-        Version of the lookup table to use.
+        Version of the lookup table to use. ``"latest"`` (the default)
+        means ``config.lookup_version`` for this code type, else the latest
+        registered version.
     preferred_description_only : bool
         If ``True``, return only preferred descriptions.
     col_filters : str | dict | None
@@ -126,7 +130,7 @@ def CODES_LIKE(
     >>> CODES_LIKE("^J45", type="ICD-10")
     """
     type = _resolve(type, "type")
-    lookup_version = _resolve(lookup_version, "lookup_version", "latest")
+    lookup_version = _resolve_version(lookup_version, "lookup_version", type)
     col_filters = _resolve_raw(col_filters, "col_filters")
 
     body_params = {
@@ -165,7 +169,9 @@ def CODES(
     type : str | None
         Code type (e.g. ``"ICD-10"``, ``"SNOMED CT"``).
     lookup_version : str
-        Version of the lookup table to use.
+        Version of the lookup table to use. ``"latest"`` (the default)
+        means ``config.lookup_version`` for this code type, else the latest
+        registered version.
     preferred_description_only : bool
         If ``True``, return only preferred descriptions.
     col_filters : str | dict | None
@@ -186,10 +192,10 @@ def CODES(
     >>> CODES(existing_codelist)
     """
     type = _resolve(type, "type")
-    lookup_version = _resolve(lookup_version, "lookup_version", "latest")
     col_filters = _resolve_raw(col_filters, "col_filters")
 
     collected_codes, df_type = _collect_codes(*codes, type=type)
+    lookup_version = _resolve_version(lookup_version, "lookup_version", df_type or type)
     body_params = {
         "codes": collected_codes,
         "type": df_type or type,
@@ -208,7 +214,7 @@ def CHILDREN(
     lookup_version: str = _unset,
     relationship_version: str = _unset,
     preferred_description_only: bool = True,
-    max_nodes: int = 20000,
+    max_nodes: int = _unset,
     col_filters: str | dict | None = _unset,
     return_raw: bool = False,
     base_url: str | None = None,
@@ -222,7 +228,9 @@ def CHILDREN(
     type : str | None
         Code type.
     lookup_version : str
-        Version of the lookup table to use.
+        Version of the lookup table to use. ``"latest"`` (the default)
+        means ``config.lookup_version`` for this code type, else the latest
+        registered version.
     relationship_version : str
         Version of the relationship table to use.
     preferred_description_only : bool
@@ -247,13 +255,14 @@ def CHILDREN(
     >>> CHILDREN("73211009", type="SNOMED CT")
     """
     type = _resolve(type, "type")
-    lookup_version = _resolve(lookup_version, "lookup_version", "latest")
-    relationship_version = _resolve(
-        relationship_version, "relationship_version", "latest"
-    )
     col_filters = _resolve_raw(col_filters, "col_filters")
+    max_nodes = _resolve(max_nodes, "max_traversal_nodes", 20000)
 
     collected_codes, df_type = _collect_codes(*codes, type=type)
+    lookup_version = _resolve_version(lookup_version, "lookup_version", df_type or type)
+    relationship_version = _resolve_version(
+        relationship_version, "relationship_version", df_type or type
+    )
     body_params = {
         "codes": collected_codes,
         "type": df_type or type,
@@ -275,7 +284,7 @@ def N_CHILDREN(
     lookup_version: str = _unset,
     relationship_version: str = _unset,
     preferred_description_only: bool = True,
-    max_nodes: int = 20000,
+    max_nodes: int = _unset,
     col_filters: str | dict | None = _unset,
     return_raw: bool = False,
     base_url: str | None = None,
@@ -292,7 +301,9 @@ def N_CHILDREN(
     type : str | None
         Code type.
     lookup_version : str
-        Version of the lookup table to use.
+        Version of the lookup table to use. ``"latest"`` (the default)
+        means ``config.lookup_version`` for this code type, else the latest
+        registered version.
     relationship_version : str
         Version of the relationship table to use.
     preferred_description_only : bool
@@ -318,13 +329,14 @@ def N_CHILDREN(
     >>> N_CHILDREN("73211009", depth=math.inf, type="SNOMED CT")
     """
     type = _resolve(type, "type")
-    lookup_version = _resolve(lookup_version, "lookup_version", "latest")
-    relationship_version = _resolve(
-        relationship_version, "relationship_version", "latest"
-    )
     col_filters = _resolve_raw(col_filters, "col_filters")
+    max_nodes = _resolve(max_nodes, "max_traversal_nodes", 20000)
 
     collected_codes, df_type = _collect_codes(*codes, type=type)
+    lookup_version = _resolve_version(lookup_version, "lookup_version", df_type or type)
+    relationship_version = _resolve_version(
+        relationship_version, "relationship_version", df_type or type
+    )
     body_params = {
         "codes": collected_codes,
         "depth": depth,
@@ -346,7 +358,7 @@ def PARENTS(
     lookup_version: str = _unset,
     relationship_version: str = _unset,
     preferred_description_only: bool = True,
-    max_nodes: int = 20000,
+    max_nodes: int = _unset,
     col_filters: str | dict | None = _unset,
     return_raw: bool = False,
     base_url: str | None = None,
@@ -360,7 +372,9 @@ def PARENTS(
     type : str | None
         Code type.
     lookup_version : str
-        Version of the lookup table to use.
+        Version of the lookup table to use. ``"latest"`` (the default)
+        means ``config.lookup_version`` for this code type, else the latest
+        registered version.
     relationship_version : str
         Version of the relationship table to use.
     preferred_description_only : bool
@@ -385,13 +399,14 @@ def PARENTS(
     >>> PARENTS("73211009", type="SNOMED CT")
     """
     type = _resolve(type, "type")
-    lookup_version = _resolve(lookup_version, "lookup_version", "latest")
-    relationship_version = _resolve(
-        relationship_version, "relationship_version", "latest"
-    )
     col_filters = _resolve_raw(col_filters, "col_filters")
+    max_nodes = _resolve(max_nodes, "max_traversal_nodes", 20000)
 
     collected_codes, df_type = _collect_codes(*codes, type=type)
+    lookup_version = _resolve_version(lookup_version, "lookup_version", df_type or type)
+    relationship_version = _resolve_version(
+        relationship_version, "relationship_version", df_type or type
+    )
     body_params = {
         "codes": collected_codes,
         "type": df_type or type,
@@ -413,7 +428,7 @@ def N_PARENTS(
     lookup_version: str = _unset,
     relationship_version: str = _unset,
     preferred_description_only: bool = True,
-    max_nodes: int = 20000,
+    max_nodes: int = _unset,
     col_filters: str | dict | None = _unset,
     return_raw: bool = False,
     base_url: str | None = None,
@@ -430,7 +445,9 @@ def N_PARENTS(
     type : str | None
         Code type.
     lookup_version : str
-        Version of the lookup table to use.
+        Version of the lookup table to use. ``"latest"`` (the default)
+        means ``config.lookup_version`` for this code type, else the latest
+        registered version.
     relationship_version : str
         Version of the relationship table to use.
     preferred_description_only : bool
@@ -455,13 +472,14 @@ def N_PARENTS(
     >>> N_PARENTS("73211009", depth=2, type="SNOMED CT")
     """
     type = _resolve(type, "type")
-    lookup_version = _resolve(lookup_version, "lookup_version", "latest")
-    relationship_version = _resolve(
-        relationship_version, "relationship_version", "latest"
-    )
     col_filters = _resolve_raw(col_filters, "col_filters")
+    max_nodes = _resolve(max_nodes, "max_traversal_nodes", 20000)
 
     collected_codes, df_type = _collect_codes(*codes, type=type)
+    lookup_version = _resolve_version(lookup_version, "lookup_version", df_type or type)
+    relationship_version = _resolve_version(
+        relationship_version, "relationship_version", df_type or type
+    )
     body_params = {
         "codes": collected_codes,
         "depth": depth,
@@ -484,7 +502,7 @@ def ATTRIBUTES_FOR(
     relationship_version: str = _unset,
     relationship_types: list[str] | pd.DataFrame | None = None,
     preferred_description_only: bool = True,
-    max_nodes: int = 20000,
+    max_nodes: int = _unset,
     col_filters: str | dict | None = _unset,
     return_raw: bool = False,
     base_url: str | None = None,
@@ -498,7 +516,9 @@ def ATTRIBUTES_FOR(
     type : str | None
         Code type.
     lookup_version : str
-        Version of the lookup table to use.
+        Version of the lookup table to use. ``"latest"`` (the default)
+        means ``config.lookup_version`` for this code type, else the latest
+        registered version.
     relationship_version : str
         Version of the relationship table to use.
     relationship_types : list[str] | pd.DataFrame | None
@@ -526,13 +546,14 @@ def ATTRIBUTES_FOR(
     >>> ATTRIBUTES_FOR("73211009", type="SNOMED CT")
     """
     type = _resolve(type, "type")
-    lookup_version = _resolve(lookup_version, "lookup_version", "latest")
-    relationship_version = _resolve(
-        relationship_version, "relationship_version", "latest"
-    )
     col_filters = _resolve_raw(col_filters, "col_filters")
+    max_nodes = _resolve(max_nodes, "max_traversal_nodes", 20000)
 
     collected_codes, df_type = _collect_codes(*codes, type=type)
+    lookup_version = _resolve_version(lookup_version, "lookup_version", df_type or type)
+    relationship_version = _resolve_version(
+        relationship_version, "relationship_version", df_type or type
+    )
 
     # Normalize relationship_types: DataFrame → list of strings
     if isinstance(relationship_types, pd.DataFrame):
@@ -563,7 +584,7 @@ def HAS_ATTRIBUTES(
     relationship_version: str = _unset,
     relationship_types: list[str] | pd.DataFrame | None = None,
     preferred_description_only: bool = True,
-    max_nodes: int = 20000,
+    max_nodes: int = _unset,
     col_filters: str | dict | None = _unset,
     return_raw: bool = False,
     base_url: str | None = None,
@@ -577,7 +598,9 @@ def HAS_ATTRIBUTES(
     type : str | None
         Code type.
     lookup_version : str
-        Version of the lookup table to use.
+        Version of the lookup table to use. ``"latest"`` (the default)
+        means ``config.lookup_version`` for this code type, else the latest
+        registered version.
     relationship_version : str
         Version of the relationship table to use.
     relationship_types : list[str] | pd.DataFrame | None
@@ -605,13 +628,14 @@ def HAS_ATTRIBUTES(
     >>> HAS_ATTRIBUTES("73211009", type="SNOMED CT")
     """
     type = _resolve(type, "type")
-    lookup_version = _resolve(lookup_version, "lookup_version", "latest")
-    relationship_version = _resolve(
-        relationship_version, "relationship_version", "latest"
-    )
     col_filters = _resolve_raw(col_filters, "col_filters")
+    max_nodes = _resolve(max_nodes, "max_traversal_nodes", 20000)
 
     collected_codes, df_type = _collect_codes(*codes, type=type)
+    lookup_version = _resolve_version(lookup_version, "lookup_version", df_type or type)
+    relationship_version = _resolve_version(
+        relationship_version, "relationship_version", df_type or type
+    )
 
     if isinstance(relationship_types, pd.DataFrame):
         relationship_types = relationship_types["code"].tolist()
@@ -655,7 +679,9 @@ def RELATIONSHIP_TYPES_FROM(
     relationship_version : str
         Version of the relationship table to use.
     lookup_version : str
-        Version of the lookup table to use.
+        Version of the lookup table to use. ``"latest"`` (the default)
+        means ``config.lookup_version`` for this code type, else the latest
+        registered version.
     preferred_description_only : bool
         If ``True``, return only preferred descriptions.
     col_filters : str | dict | None
@@ -675,13 +701,13 @@ def RELATIONSHIP_TYPES_FROM(
     >>> RELATIONSHIP_TYPES_FROM("73211009", type="SNOMED CT")
     """
     type = _resolve(type, "type")
-    relationship_version = _resolve(
-        relationship_version, "relationship_version", "latest"
-    )
-    lookup_version = _resolve(lookup_version, "lookup_version", "latest")
     col_filters = _resolve_raw(col_filters, "col_filters")
 
     collected_codes, df_type = _collect_codes(*codes, type=type)
+    relationship_version = _resolve_version(
+        relationship_version, "relationship_version", df_type or type
+    )
+    lookup_version = _resolve_version(lookup_version, "lookup_version", df_type or type)
     body_params = {
         "codes": collected_codes,
         "type": df_type or type,
@@ -719,7 +745,9 @@ def RELATIONSHIP_TYPES_TO(
     relationship_version : str
         Version of the relationship table to use.
     lookup_version : str
-        Version of the lookup table to use.
+        Version of the lookup table to use. ``"latest"`` (the default)
+        means ``config.lookup_version`` for this code type, else the latest
+        registered version.
     preferred_description_only : bool
         If ``True``, return only preferred descriptions.
     col_filters : str | dict | None
@@ -739,13 +767,13 @@ def RELATIONSHIP_TYPES_TO(
     >>> RELATIONSHIP_TYPES_TO("73211009", type="SNOMED CT")
     """
     type = _resolve(type, "type")
-    relationship_version = _resolve(
-        relationship_version, "relationship_version", "latest"
-    )
-    lookup_version = _resolve(lookup_version, "lookup_version", "latest")
     col_filters = _resolve_raw(col_filters, "col_filters")
 
     collected_codes, df_type = _collect_codes(*codes, type=type)
+    relationship_version = _resolve_version(
+        relationship_version, "relationship_version", df_type or type
+    )
+    lookup_version = _resolve_version(lookup_version, "lookup_version", df_type or type)
     body_params = {
         "codes": collected_codes,
         "type": df_type or type,
@@ -785,7 +813,9 @@ def RELATIONSHIP_TYPES(
     relationship_version : str
         Version of the relationship table to use.
     lookup_version : str
-        Version of the lookup table to use.
+        Version of the lookup table to use. ``"latest"`` (the default)
+        means ``config.lookup_version`` for this code type, else the latest
+        registered version.
     ignore_case : bool
         Whether pattern matching should be case-insensitive.
     preferred_description_only : bool
@@ -808,10 +838,10 @@ def RELATIONSHIP_TYPES(
     >>> RELATIONSHIP_TYPES("finding site", type="SNOMED CT")
     """
     type = _resolve(type, "type")
-    relationship_version = _resolve(
-        relationship_version, "relationship_version", "latest"
+    relationship_version = _resolve_version(
+        relationship_version, "relationship_version", type
     )
-    lookup_version = _resolve(lookup_version, "lookup_version", "latest")
+    lookup_version = _resolve_version(lookup_version, "lookup_version", type)
     col_filters = _resolve_raw(col_filters, "col_filters")
 
     body_params = {
@@ -858,7 +888,9 @@ def MAP(
     map_version : str
         Version of the mapping table to use.
     lookup_version : str
-        Version of the lookup table to use.
+        Version of the lookup table to use. ``"latest"`` (the default)
+        means ``config.lookup_version`` for this code type, else the latest
+        registered version.
     col_filters : str | dict | None
         Column filter specification. Falls back to ``config.col_filters``.
     return_raw : bool
@@ -877,11 +909,13 @@ def MAP(
     """
     from_type = _resolve(from_type, "map_from")
     to_type = _resolve(to_type, "map_to")
-    map_version = _resolve(map_version, "map_version", "latest")
-    lookup_version = _resolve(lookup_version, "lookup_version", "latest")
     col_filters = _resolve_raw(col_filters, "col_filters")
 
     collected_codes, df_type = _collect_codes(*codes, type=from_type)
+    map_version = _resolve_version(
+        map_version, "map_version", f"{df_type or from_type} > {to_type}"
+    )
+    lookup_version = _resolve_version(lookup_version, "lookup_version", to_type)
     body_params = {
         "codes": collected_codes,
         "from": df_type or from_type,
@@ -899,7 +933,7 @@ def get_relationship_tree(
     *codes: str | pd.DataFrame,
     type: str | None = _unset,
     expand_to_descendants: bool = True,
-    max_codes: int = 10000,
+    max_codes: int = _unset,
     relationship_version: str = _unset,
     lookup_version: str = _unset,
     col_filters: str | dict | None = _unset,
@@ -922,7 +956,9 @@ def get_relationship_tree(
     relationship_version : str
         Version of the relationship table to use.
     lookup_version : str
-        Version of the lookup table to use.
+        Version of the lookup table to use. ``"latest"`` (the default)
+        means ``config.lookup_version`` for this code type, else the latest
+        registered version.
     col_filters : str | dict | None
         Column filter specification. Falls back to ``config.col_filters``.
     preferred_description_only : bool
@@ -944,13 +980,14 @@ def get_relationship_tree(
     >>> tree["edges"]
     """
     type = _resolve(type, "type")
-    relationship_version = _resolve(
-        relationship_version, "relationship_version", "latest"
-    )
-    lookup_version = _resolve(lookup_version, "lookup_version", "latest")
     col_filters = _resolve_raw(col_filters, "col_filters")
+    max_codes = _resolve(max_codes, "max_tree_codes", 10000)
 
     collected_codes, df_type = _collect_codes(*codes, type=type)
+    relationship_version = _resolve_version(
+        relationship_version, "relationship_version", df_type or type
+    )
+    lookup_version = _resolve_version(lookup_version, "lookup_version", df_type or type)
     body_params = {
         "codes": collected_codes,
         "type": df_type or type,

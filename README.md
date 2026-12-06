@@ -191,9 +191,11 @@ codeminer.config.reset()
 |---|---|---|
 | `type` | `None` | Code type, not used by `MAP()` |
 | `map_from`, `map_to` | `None` | Source and target code types for `MAP()` |
-| `lookup_version` | `"latest"` | Lookup table version |
-| `relationship_version` | `"latest"` | Relationship table version |
-| `map_version` | `"latest"` | Mapping table version |
+| `lookup_version` | `"latest"` | Lookup table version: one string for every code type, or a dict keyed by code type such as `{"SNOMED CT": "uk_sct2mo_43.1.0"}` (unnamed code types resolve to `"latest"`) |
+| `relationship_version` | `"latest"` | Relationship table version, likewise |
+| `map_version` | `"latest"` | Mapping table version, likewise, keyed `"from > to"` |
+| `max_traversal_nodes` | `20000` | Default `max_nodes` for hierarchy and attribute queries. The server applies no cap of its own |
+| `max_tree_codes` | `10000` | Default `max_codes` for `get_relationship_tree()` |
 | `col_filters` | `"default"` | Column filters sent when a call passes none. `None` turns filtering off; a dict such as `{"relationship": {"SNOMED CT": None}}` is sent as given |
 | `base_url` | `None` | API server URL |
 
