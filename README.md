@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/codeminer-py-dark-600.png">
+  <img src="docs/assets/codeminer-py-light-600.png" alt="codeminer-py" width="300">
+</picture>
+
 # codeminer
 
 <!-- badges: start -->
