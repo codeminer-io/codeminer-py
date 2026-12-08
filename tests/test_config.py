@@ -42,24 +42,24 @@ def reset_config():
 
 class TestResolve:
     def test_explicit_value_wins(self):
-        config.type = "sct"
-        assert _resolve("icd10", "type") == "icd10"
+        config.code_type = "sct"
+        assert _resolve("icd10", "code_type") == "icd10"
 
     def test_config_value_used_when_unset(self):
-        config.type = "sct"
-        assert _resolve(_unset, "type") == "sct"
+        config.code_type = "sct"
+        assert _resolve(_unset, "code_type") == "sct"
 
     def test_default_used_when_both_unset(self):
-        config.type = None
-        assert _resolve(_unset, "type", "fallback") == "fallback"
+        config.code_type = None
+        assert _resolve(_unset, "code_type", "fallback") == "fallback"
 
     def test_none_when_all_unset(self):
-        config.type = None
-        assert _resolve(_unset, "type") is None
+        config.code_type = None
+        assert _resolve(_unset, "code_type") is None
 
     def test_explicit_none_passes_through(self):
-        config.type = "sct"
-        assert _resolve(None, "type") is None
+        config.code_type = "sct"
+        assert _resolve(None, "code_type") is None
 
 
 # ---------------------------------------------------------------------------
@@ -69,21 +69,21 @@ class TestResolve:
 
 class TestConfig:
     def test_defaults(self):
-        assert config.type is None
+        assert config.code_type is None
         assert config.lookup_version == "latest"
         assert config.relationship_version == "latest"
         assert config.map_version == "latest"
         assert config.base_url is None
 
     def test_set_and_get(self):
-        config.type = "icd10"
-        assert config.type == "icd10"
+        config.code_type = "icd10"
+        assert config.code_type == "icd10"
 
     def test_reset(self):
-        config.type = "icd10"
+        config.code_type = "icd10"
         config.base_url = "http://custom:9000"
         config.reset()
-        assert config.type is None
+        assert config.code_type is None
         assert config.base_url is None
 
     def test_repr(self):
@@ -99,27 +99,27 @@ class TestConfig:
 
 class TestWithType:
     def test_sets_type_temporarily(self):
-        config.type = "sct"
+        config.code_type = "sct"
         with with_type("bnf"):
-            assert config.type == "bnf"
-        assert config.type == "sct"
+            assert config.code_type == "bnf"
+        assert config.code_type == "sct"
 
     def test_restores_on_exception(self):
-        config.type = "sct"
+        config.code_type = "sct"
         with pytest.raises(ValueError):
             with with_type("bnf"):
-                assert config.type == "bnf"
+                assert config.code_type == "bnf"
                 raise ValueError("test")
-        assert config.type == "sct"
+        assert config.code_type == "sct"
 
     def test_nested(self):
-        config.type = "sct"
+        config.code_type = "sct"
         with with_type("icd10"):
-            assert config.type == "icd10"
+            assert config.code_type == "icd10"
             with with_type("bnf"):
-                assert config.type == "bnf"
-            assert config.type == "icd10"
-        assert config.type == "sct"
+                assert config.code_type == "bnf"
+            assert config.code_type == "icd10"
+        assert config.code_type == "sct"
 
 
 # ---------------------------------------------------------------------------
@@ -129,7 +129,7 @@ class TestWithType:
 
 class TestConfigIntegration:
     def test_config_type_used_by_description(self, success_response):
-        config.type = "icd10"
+        config.code_type = "icd10"
         with patch(
             "codeminer._helpers.requests.post",
             return_value=_make_response(success_response),
@@ -139,7 +139,7 @@ class TestConfigIntegration:
             assert body["type"] == "icd10"
 
     def test_explicit_type_overrides_config(self, success_response):
-        config.type = "icd10"
+        config.code_type = "icd10"
         with patch(
             "codeminer._helpers.requests.post",
             return_value=_make_response(success_response),
@@ -149,7 +149,7 @@ class TestConfigIntegration:
             assert body["type"] == "sct"
 
     def test_with_type_affects_codes(self, success_response):
-        config.type = "sct"
+        config.code_type = "sct"
         with patch(
             "codeminer._helpers.requests.post",
             return_value=_make_response(success_response),
@@ -184,7 +184,7 @@ class TestConfigIntegration:
             assert body["to"] == "icd9"
 
     def test_config_type_not_used_by_map(self, success_response):
-        config.type = "sct"
+        config.code_type = "sct"
         with patch(
             "codeminer._helpers.requests.post",
             return_value=_make_response(success_response),

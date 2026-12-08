@@ -6,7 +6,7 @@ overrides::
 
     import codeminer
 
-    codeminer.config.type = "SNOMED CT"
+    codeminer.config.code_type = "SNOMED CT"
     codeminer.config.map_to = "SNOMED CT"
     DESCRIPTION("diabetes")  # uses SNOMED CT
 
@@ -38,7 +38,7 @@ _unset = _Unset()
 
 
 _OPTIONS = (
-    "type",
+    "code_type",
     "lookup_version",
     "relationship_version",
     "map_version",
@@ -59,9 +59,10 @@ class CodeMinerConfig:
 
     Attributes
     ----------
-    type : str | None
+    code_type : str | None
         Default code type (e.g. ``"ICD-10"``, ``"SNOMED CT"``). Not used by
         :func:`MAP`, which has its own ``map_from`` and ``map_to`` defaults.
+        Mirrors R's ``codeminer.code_type`` option.
     lookup_version : str | dict[str, str]
         Default lookup table version: one string for every code type, or a
         dict keyed by code type (code types it does not name resolve to
@@ -93,7 +94,7 @@ class CodeMinerConfig:
     """
 
     def __init__(self):
-        self.type: str | None = None
+        self.code_type: str | None = None
         self.lookup_version: str = "latest"
         self.relationship_version: str = "latest"
         self.map_version: str = "latest"
@@ -221,14 +222,14 @@ def with_type(type: str):
     >>> with with_type("BNF"):
     ...     bnf_codes = CODES("0204")
     """
-    old_type = config.type
+    old_type = config.code_type
     old_map_to = config.map_to
-    config.type = type
+    config.code_type = type
     config.map_to = type
     try:
         yield
     finally:
-        config.type = old_type
+        config.code_type = old_type
         config.map_to = old_map_to
 
 

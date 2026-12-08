@@ -68,7 +68,7 @@ class TestVersionsInRequests:
         assert body["lookup_version"] == "latest"
 
     def test_type_from_config_is_the_key(self):
-        config.type = "ICD-10"
+        config.code_type = "ICD-10"
         config.relationship_version = {"ICD-10": "rel-4"}
         body = _sent_body(lambda: codeminer.CHILDREN("J45", return_raw=True))
         assert body["relationship_version"] == "rel-4"
