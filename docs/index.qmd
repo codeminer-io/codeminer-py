@@ -116,15 +116,34 @@ Available config options:
 | Option | Default | Description |
 |---|---|---|
 | `config.type` | `None` | Default code type (not used by MAP) |
-| `config.lookup_version` | `"latest"` | Lookup table version |
-| `config.relationship_version` | `"latest"` | Relationship table version |
-| `config.map_version` | `"latest"` | Mapping table version |
+| `config.lookup_version` | `"latest"` | Lookup table version: one string for every code type, or a dict keyed by code type (unnamed code types resolve to `"latest"`) |
+| `config.relationship_version` | `"latest"` | Relationship table version, likewise |
+| `config.map_version` | `"latest"` | Mapping table version, likewise, keyed `"from > to"` |
+| `config.max_traversal_nodes` | `20000` | Default `max_nodes` for hierarchy and attribute queries. The server applies no cap of its own |
+| `config.max_tree_codes` | `10000` | Default `max_codes` for `get_relationship_tree()` |
 | `config.map_from` | `None` | Default `from_type` for MAP |
 | `config.map_to` | `None` | Default `to_type` for MAP |
 | `config.col_filters` | `"default"` | Column filters sent when a call passes none. `None` turns filtering off; a dict such as `{"relationship": {"SNOMED CT": None}}` is sent as given |
 | `config.base_url` | `None` | API URL (falls back to env var, then `http://127.0.0.1:8000`) |
 
 Explicit function arguments always take priority over config values.
+
+### Table versions
+
+`"latest"` means the registered version whose string contains the largest
+number (alphabetical order when a version has no digits). The server resolves
+it per request; to see what is registered, use `get_codeminer_metadata()`. To
+run against particular versions, set the config once in the setup block, as
+a string for every code type or a dict per code type, mirroring R's
+`codeminer.*_version` options:
+
+```python
+codeminer.config.lookup_version = {"SNOMED CT": "uk_sct2mo_43.1.0"}
+codeminer.config.relationship_version = {"SNOMED CT": "uk_sct2mo_43.1.0"}
+codeminer.config.map_version = {"Read v3 > ICD-10": "UKB v4"}  # either direction
+```
+
+An explicit `lookup_version=` argument always wins over the config.
 
 ### Temporary overrides with `with_type()`
 
@@ -163,6 +182,25 @@ with with_type("ICD-10"):
 
 # back to SNOMED CT
 sct_codes = DESCRIPTION("diabetes")
+```
+
+### Temporary filters with `with_col_filters()`
+
+`with_col_filters()` changes `config.col_filters` for a block, mirroring R's
+`with_col_filters()`. A dict is merged into the current value by table, so
+tables it does not name keep their filters; `None` turns filtering off. The
+previous value is restored afterwards, even on exception:
+
+```python
+from codeminer import HAS_ATTRIBUTES, with_col_filters
+
+# SNOMED CT relationship queries use active relationships by default.
+# Include inactive ones for a prescription list:
+with with_col_filters({"relationship": {"SNOMED CT": None}}):
+    edges = HAS_ATTRIBUTES(
+        "372756006", type="SNOMED CT",
+        relationship_types=["127489000", "762949000", "10362801000001104"],
+    )
 ```
 
 ### Passing previous results

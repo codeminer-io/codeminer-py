@@ -170,7 +170,7 @@ take priority.
 
 ```python
 import codeminer
-from codeminer import CODES, DESCRIPTION, MAP, with_type
+from codeminer import CHILDREN, CODES, DESCRIPTION, MAP, with_col_filters, with_type
 
 codeminer.config.type = "ICD-10"
 DESCRIPTION("asthma")
@@ -184,6 +184,11 @@ MAP("4939")
 with with_type("ICD-9"):
     CODES("4939")
 
+# Change column filters for a block, e.g. include inactive SNOMED CT
+# relationships. Merged into `config.col_filters` by table, then restored.
+with with_col_filters({"relationship": {"SNOMED CT": None}}):
+    CHILDREN("372756006", type="SNOMED CT")
+
 codeminer.config.reset()
 ```
 
@@ -191,9 +196,11 @@ codeminer.config.reset()
 |---|---|---|
 | `type` | `None` | Code type, not used by `MAP()` |
 | `map_from`, `map_to` | `None` | Source and target code types for `MAP()` |
-| `lookup_version` | `"latest"` | Lookup table version |
-| `relationship_version` | `"latest"` | Relationship table version |
-| `map_version` | `"latest"` | Mapping table version |
+| `lookup_version` | `"latest"` | Lookup table version: one string for every code type, or a dict keyed by code type such as `{"SNOMED CT": "uk_sct2mo_43.1.0"}` (unnamed code types resolve to `"latest"`) |
+| `relationship_version` | `"latest"` | Relationship table version, likewise |
+| `map_version` | `"latest"` | Mapping table version, likewise, keyed `"from > to"` |
+| `max_traversal_nodes` | `20000` | Default `max_nodes` for hierarchy and attribute queries. The server applies no cap of its own |
+| `max_tree_codes` | `10000` | Default `max_codes` for `get_relationship_tree()` |
 | `col_filters` | `"default"` | Column filters sent when a call passes none. `None` turns filtering off; a dict such as `{"relationship": {"SNOMED CT": None}}` is sent as given |
 | `base_url` | `None` | API server URL |
 

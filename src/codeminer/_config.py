@@ -1,7 +1,8 @@
 """Global configuration and context managers for the codeminer client.
 
 Mirrors R's ``options()`` system. Set persistent defaults on the ``config``
-singleton, or use ``with_type()`` for temporary overrides::
+singleton, or use ``with_type()`` and ``with_col_filters()`` for temporary
+overrides::
 
     import codeminer
 
@@ -13,6 +14,9 @@ singleton, or use ``with_type()`` for temporary overrides::
         bnf_codes = CODES("0204")  # uses BNF
 
     MAP(bnf_codes)  # from_type inferred from DataFrame, to_type from config (SNOMED CT)
+
+    with codeminer.with_col_filters({"relationship": {"SNOMED CT": None}}):
+        CHILDREN("372756006")  # inactive relationships included
 """
 
 from __future__ import annotations
@@ -42,6 +46,8 @@ _OPTIONS = (
     "map_to",
     "base_url",
     "col_filters",
+    "max_traversal_nodes",
+    "max_tree_codes",
 )
 
 
@@ -56,11 +62,13 @@ class CodeMinerConfig:
     type : str | None
         Default code type (e.g. ``"ICD-10"``, ``"SNOMED CT"``). Not used by
         :func:`MAP`, which has its own ``map_from`` and ``map_to`` defaults.
-    lookup_version : str
-        Default lookup table version.
-    relationship_version : str
+    lookup_version : str | dict[str, str]
+        Default lookup table version: one string for every code type, or a
+        dict keyed by code type (code types it does not name resolve to
+        ``"latest"``). Mirrors R's ``codeminer.lookup_version`` option.
+    relationship_version : str | dict[str, str]
         Default relationship table version.
-    map_version : str
+    map_version : str | dict[str, str]
         Default mapping table version.
     map_from : str | None
         Default ``from_type`` for :func:`MAP`.
@@ -69,6 +77,13 @@ class CodeMinerConfig:
     base_url : str | None
         API base URL. If ``None``, falls back to the ``CODEMINER_BASE_URL``
         environment variable, then ``"http://127.0.0.1:8000"``.
+    max_traversal_nodes : int
+        Default ``max_nodes`` for hierarchy and attribute queries (R option
+        ``codeminer.max_traversal_nodes``). The server applies no cap of its
+        own.
+    max_tree_codes : int
+        Default ``max_codes`` for :func:`get_relationship_tree` (R option
+        ``codeminer.max_tree_codes``).
     col_filters : str | dict | None
         Column filters sent when a call passes none. ``"default"`` for the
         server's default filters, ``None`` for no filtering, or a table-keyed
@@ -86,6 +101,8 @@ class CodeMinerConfig:
         self.map_to: str | None = None
         self.base_url: str | None = None
         self.col_filters: str | dict | None = "default"
+        self.max_traversal_nodes: int = 20000
+        self.max_tree_codes: int = 10000
 
     def __setattr__(self, name, value):
         # Only the options set in __init__ exist, so a misspelt name fails
@@ -144,6 +161,48 @@ def _resolve_raw(value, config_attr):
     return getattr(config, config_attr)
 
 
+def _normalise_mapping_key(key: str) -> str:
+    """Canonical ``"from > to"`` spacing for a mapping key."""
+    parts = [p.strip() for p in key.split(">")]
+    return " > ".join(parts)
+
+
+def _resolve_version(value, config_attr, key):
+    """Resolve a table version: explicit version > config entry for ``key`` > ``"latest"``.
+
+    ``"latest"`` (the argument default) means "use the config". The config
+    attribute may be a string (every key) or a dict keyed by code type, or by
+    ``"from > to"`` for ``map_version`` (matched in either direction). Keys
+    the dict does not name resolve to ``"latest"``, which the server turns
+    into the latest registered version.
+    """
+    if not isinstance(value, _Unset) and value != "latest":
+        return value
+    option = getattr(config, config_attr)
+    if option is None or option == "latest":
+        return "latest"
+    if isinstance(option, str):
+        return option
+    if isinstance(option, dict):
+        if key is None:
+            return "latest"
+        if config_attr == "map_version":
+            option = {_normalise_mapping_key(k): v for k, v in option.items()}
+            key = _normalise_mapping_key(key)
+            a, _, b = key.partition(" > ")
+            candidates = [key, f"{b} > {a}"]
+        else:
+            candidates = [key]
+        for candidate in candidates:
+            if candidate in option:
+                return option[candidate]
+        return "latest"
+    raise TypeError(
+        f"config.{config_attr} must be a version string or a dict keyed by "
+        f"code type; got {type(option).__name__}"
+    )
+
+
 @contextmanager
 def with_type(type: str):
     """Temporarily set the default code type and :func:`MAP` target.
@@ -171,3 +230,47 @@ def with_type(type: str):
     finally:
         config.type = old_type
         config.map_to = old_map_to
+
+
+@contextmanager
+def with_col_filters(col_filters: dict | None):
+    """Temporarily set the column filters sent when a call passes none.
+
+    Mirrors R's ``with_col_filters()``. A dict is merged into
+    ``config.col_filters`` by table key: each ``lookup`` / ``relationship`` /
+    ``mapping`` entry it names replaces that table's current entry, and tables
+    it does not name keep theirs. ``None`` turns filtering off for the block.
+    The previous value is restored when the block exits, even on exception.
+
+    Parameters
+    ----------
+    col_filters : dict | None
+        Table-keyed filters, e.g. ``{"relationship": {"SNOMED CT": None}}``,
+        or ``None`` for no filtering.
+
+    Examples
+    --------
+    >>> with with_col_filters({"relationship": {"SNOMED CT": None}}):
+    ...     edges = HAS_ATTRIBUTES("372756006", type="SNOMED CT")
+    """
+    old = config.col_filters
+    if col_filters is None:
+        new = None
+    else:
+        if not isinstance(col_filters, dict):
+            raise TypeError(
+                "col_filters must be a dict keyed by lookup / relationship / "
+                f"mapping, or None; got {type(col_filters).__name__}"
+            )
+        new = {k: dict(v) for k, v in old.items()} if isinstance(old, dict) else {}
+        for table_type, entries in col_filters.items():
+            merged = new.setdefault(table_type, {})
+            if isinstance(entries, dict) and isinstance(merged, dict):
+                merged.update(entries)
+            else:
+                new[table_type] = entries
+    config.col_filters = new
+    try:
+        yield
+    finally:
+        config.col_filters = old
