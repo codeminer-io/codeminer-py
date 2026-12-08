@@ -42,7 +42,7 @@ def DESCRIPTION(
         Regex pattern to match against code descriptions.
     type : str | None
         Code type to search (e.g. ``"ICD-10"``, ``"SNOMED CT"``). Falls back to
-        ``config.type`` if not provided.
+        ``config.code_type`` if not provided.
     lookup_version : str
         Version of the lookup table to use. ``"latest"`` (the default)
         means ``config.lookup_version`` for this code type, else the latest
@@ -70,7 +70,7 @@ def DESCRIPTION(
     >>> DESCRIPTION("asthma", type="ICD-10")
     >>> DESCRIPTION("diabet", type="SNOMED CT", ignore_case=True)
     """
-    type = _resolve(type, "type")
+    type = _resolve(type, "code_type")
     lookup_version = _resolve_version(lookup_version, "lookup_version", type)
     col_filters = _resolve_raw(col_filters, "col_filters")
 
@@ -129,7 +129,7 @@ def CODES_LIKE(
     --------
     >>> CODES_LIKE("^J45", type="ICD-10")
     """
-    type = _resolve(type, "type")
+    type = _resolve(type, "code_type")
     lookup_version = _resolve_version(lookup_version, "lookup_version", type)
     col_filters = _resolve_raw(col_filters, "col_filters")
 
@@ -191,7 +191,7 @@ def CODES(
     >>> CODES("J45", "E11", type="ICD-10")
     >>> CODES(existing_codelist)
     """
-    type = _resolve(type, "type")
+    type = _resolve(type, "code_type")
     col_filters = _resolve_raw(col_filters, "col_filters")
 
     collected_codes, df_type = _collect_codes(*codes, type=type)
@@ -254,7 +254,7 @@ def CHILDREN(
     --------
     >>> CHILDREN("73211009", type="SNOMED CT")
     """
-    type = _resolve(type, "type")
+    type = _resolve(type, "code_type")
     col_filters = _resolve_raw(col_filters, "col_filters")
     max_nodes = _resolve(max_nodes, "max_traversal_nodes", 20000)
 
@@ -328,7 +328,7 @@ def N_CHILDREN(
     >>> N_CHILDREN("73211009", depth=2, type="SNOMED CT")
     >>> N_CHILDREN("73211009", depth=math.inf, type="SNOMED CT")
     """
-    type = _resolve(type, "type")
+    type = _resolve(type, "code_type")
     col_filters = _resolve_raw(col_filters, "col_filters")
     max_nodes = _resolve(max_nodes, "max_traversal_nodes", 20000)
 
@@ -398,7 +398,7 @@ def PARENTS(
     --------
     >>> PARENTS("73211009", type="SNOMED CT")
     """
-    type = _resolve(type, "type")
+    type = _resolve(type, "code_type")
     col_filters = _resolve_raw(col_filters, "col_filters")
     max_nodes = _resolve(max_nodes, "max_traversal_nodes", 20000)
 
@@ -471,7 +471,7 @@ def N_PARENTS(
     --------
     >>> N_PARENTS("73211009", depth=2, type="SNOMED CT")
     """
-    type = _resolve(type, "type")
+    type = _resolve(type, "code_type")
     col_filters = _resolve_raw(col_filters, "col_filters")
     max_nodes = _resolve(max_nodes, "max_traversal_nodes", 20000)
 
@@ -545,7 +545,7 @@ def ATTRIBUTES_FOR(
     --------
     >>> ATTRIBUTES_FOR("73211009", type="SNOMED CT")
     """
-    type = _resolve(type, "type")
+    type = _resolve(type, "code_type")
     col_filters = _resolve_raw(col_filters, "col_filters")
     max_nodes = _resolve(max_nodes, "max_traversal_nodes", 20000)
 
@@ -627,7 +627,7 @@ def HAS_ATTRIBUTES(
     --------
     >>> HAS_ATTRIBUTES("73211009", type="SNOMED CT")
     """
-    type = _resolve(type, "type")
+    type = _resolve(type, "code_type")
     col_filters = _resolve_raw(col_filters, "col_filters")
     max_nodes = _resolve(max_nodes, "max_traversal_nodes", 20000)
 
@@ -700,7 +700,7 @@ def RELATIONSHIP_TYPES_FROM(
     --------
     >>> RELATIONSHIP_TYPES_FROM("73211009", type="SNOMED CT")
     """
-    type = _resolve(type, "type")
+    type = _resolve(type, "code_type")
     col_filters = _resolve_raw(col_filters, "col_filters")
 
     collected_codes, df_type = _collect_codes(*codes, type=type)
@@ -766,7 +766,7 @@ def RELATIONSHIP_TYPES_TO(
     --------
     >>> RELATIONSHIP_TYPES_TO("73211009", type="SNOMED CT")
     """
-    type = _resolve(type, "type")
+    type = _resolve(type, "code_type")
     col_filters = _resolve_raw(col_filters, "col_filters")
 
     collected_codes, df_type = _collect_codes(*codes, type=type)
@@ -837,7 +837,7 @@ def RELATIONSHIP_TYPES(
     >>> RELATIONSHIP_TYPES(type="SNOMED CT")
     >>> RELATIONSHIP_TYPES("finding site", type="SNOMED CT")
     """
-    type = _resolve(type, "type")
+    type = _resolve(type, "code_type")
     relationship_version = _resolve_version(
         relationship_version, "relationship_version", type
     )
@@ -979,7 +979,7 @@ def get_relationship_tree(
     >>> tree = get_relationship_tree("E11", type="ICD-10")
     >>> tree["edges"]
     """
-    type = _resolve(type, "type")
+    type = _resolve(type, "code_type")
     col_filters = _resolve_raw(col_filters, "col_filters")
     max_codes = _resolve(max_codes, "max_tree_codes", 10000)
 

@@ -75,6 +75,10 @@ parents = PARENTS("73211009", type="SNOMED CT")
 mapped = MAP("4939", from_type="ICD-9", to_type="ICD-10")
 ```
 
+`MAP()` takes `from_type` and `to_type`, where R's `MAP()` takes `from` and `to`,
+because `from` is a reserved word in Python. The other arguments have the same
+names in both.
+
 ### Composing queries with infix operators
 
 Use `>>AND>>`, `>>OR>>`, and `>>NOT>>` to combine results:
@@ -96,13 +100,13 @@ mirroring R's `options()` system:
 import codeminer
 
 # Set default code type — no need to pass type= on every call
-codeminer.config.type = "SNOMED CT"
+codeminer.config.code_type = "SNOMED CT"
 
 DESCRIPTION("diabetes")          # uses SNOMED CT
 CODES("73211009")                # uses SNOMED CT
 CHILDREN("73211009")             # uses SNOMED CT
 
-# MAP has its own defaults; config.type doesn't apply to it
+# MAP has its own defaults; config.code_type doesn't apply to it
 codeminer.config.map_from = "ICD-9"
 codeminer.config.map_to = "ICD-10"
 MAP("4939")                      # maps ICD-9 to ICD-10
@@ -115,7 +119,7 @@ Available config options:
 
 | Option | Default | Description |
 |---|---|---|
-| `config.type` | `None` | Default code type (not used by MAP) |
+| `config.code_type` | `None` | Default code type (not used by MAP) |
 | `config.lookup_version` | `"latest"` | Lookup table version: one string for every code type, or a dict keyed by code type (unnamed code types resolve to `"latest"`) |
 | `config.relationship_version` | `"latest"` | Relationship table version, likewise |
 | `config.map_version` | `"latest"` | Mapping table version, likewise, keyed `"from > to"` |
@@ -149,14 +153,14 @@ An explicit `lookup_version=` argument always wins over the config.
 
 Use `with_type()` when a script is predominantly one code type but needs
 to query another temporarily — mirroring R's `with_type()`. It sets both
-`config.type` and `config.map_to` for the duration of the block:
+`config.code_type` and `config.map_to` for the duration of the block:
 
 ```python
 import codeminer
 from codeminer import CODES, MAP, with_type
 
 # Script works with SNOMED CT
-codeminer.config.type = "SNOMED CT"
+codeminer.config.code_type = "SNOMED CT"
 codeminer.config.map_to = "SNOMED CT"
 
 # Temporarily switch to BNF for a few queries
@@ -171,7 +175,7 @@ mapped = MAP(bnf_codes)
 Nesting is supported:
 
 ```python
-codeminer.config.type = "SNOMED CT"
+codeminer.config.code_type = "SNOMED CT"
 
 with with_type("ICD-10"):
     icd_codes = DESCRIPTION("diabetes")
@@ -209,7 +213,7 @@ Functions accept DataFrames from previous queries. The code type is
 inferred from the DataFrame's `code_type` column:
 
 ```python
-codeminer.config.type = "SNOMED CT"
+codeminer.config.code_type = "SNOMED CT"
 
 # Build up a codelist
 asthma = DESCRIPTION("asthma")

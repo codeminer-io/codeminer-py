@@ -238,6 +238,12 @@ def test_misspelt_attribute_is_an_error():
         config.colfilters = ALL_EDGES
 
 
+def test_type_is_not_an_option():
+    # The code type option is `code_type`, as R's `codeminer.code_type`.
+    with pytest.raises(AttributeError, match="'type'"):
+        config.type = "ICD-10"
+
+
 # with_col_filters -----------------------------------------------------------
 
 

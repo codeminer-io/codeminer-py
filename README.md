@@ -90,6 +90,10 @@ ancestors = PARENTS("E113", type="ICD-10")
 mapped = MAP("4939", from_type="ICD-9", to_type="ICD-10")
 ```
 
+`MAP()` takes `from_type` and `to_type`, where R's `MAP()` takes `from` and `to`,
+because `from` is a reserved word in Python. The other arguments have the same
+names in both.
+
 `N_CHILDREN()` and `N_PARENTS()` do the same as `CHILDREN()` and `PARENTS()`, but
 stop after a set number of levels. Results include the codes you started from.
 
@@ -172,7 +176,7 @@ take priority.
 import codeminer
 from codeminer import CHILDREN, CODES, DESCRIPTION, MAP, with_col_filters, with_type
 
-codeminer.config.type = "ICD-10"
+codeminer.config.code_type = "ICD-10"
 DESCRIPTION("asthma")
 
 # `MAP()` has its own defaults
@@ -194,7 +198,7 @@ codeminer.config.reset()
 
 | Option | Default | Description |
 |---|---|---|
-| `type` | `None` | Code type, not used by `MAP()` |
+| `code_type` | `None` | Code type, not used by `MAP()` |
 | `map_from`, `map_to` | `None` | Source and target code types for `MAP()` |
 | `lookup_version` | `"latest"` | Lookup table version: one string for every code type, or a dict keyed by code type such as `{"SNOMED CT": "uk_sct2mo_43.1.0"}` (unnamed code types resolve to `"latest"`) |
 | `relationship_version` | `"latest"` | Relationship table version, likewise |
