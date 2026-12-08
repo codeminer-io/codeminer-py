@@ -29,6 +29,7 @@ dev = [
     "black",
     "quartodoc",
     "ipykernel>=7.2.0",
+    "griffe<2",
 ]
 
 [build-system]
