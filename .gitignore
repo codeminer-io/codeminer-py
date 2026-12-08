@@ -68,6 +68,7 @@ public/
 /.quarto/
 docs/.quarto/
 docs/reference/
+docs/objects.json
 
 # PyPI
 .pypirc

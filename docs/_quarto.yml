@@ -4,7 +4,12 @@ project:
 
 website:
   title: "codeminer"
+  favicon: assets/codeminer-mark-orange-square.svg
   navbar:
+    background: light
+    logo: assets/codeminer-py-light.svg
+    logo-alt: "codeminer-py"
+    title: false
     left:
       - text: "Reference"
         href: reference/index.qmd
