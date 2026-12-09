@@ -1132,3 +1132,53 @@ def get_codeminer_metadata(
         return {k: pd.DataFrame(v) for k, v in result.items()}
 
     return result
+
+
+def get_database_description(
+    return_raw: bool = False,
+    base_url: str | None = None,
+) -> dict:
+    """Describe the database the API serves.
+
+    Returns the build of the database behind the API, from its
+    ``/database`` endpoint. Settings files written with
+    :func:`write_codeminer_settings` record it, so
+    :func:`use_codeminer_settings` can say when a file was written against
+    another build.
+
+    Parameters
+    ----------
+    return_raw : bool
+        If ``True``, return the raw JSON response dict.
+    base_url : str | None
+        Override the API base URL.
+
+    Returns
+    -------
+    dict
+        Any of ``built_at``, ``schema_version``,
+        ``built_with_codeminer_version`` and ``built_with_sha``, each a
+        string. Fields the database does not record are left out, so an
+        empty dict means the database records no build. If
+        ``return_raw=True``, the raw JSON dict.
+
+    Raises
+    ------
+    CodeMinerError
+        If the API cannot be reached, or is too old to have the endpoint
+        (HTTP 404).
+
+    Examples
+    --------
+    >>> get_database_description()
+    """
+    raw = _api_request("/database", return_raw=True, base_url=base_url)
+    if return_raw:
+        return raw
+    result = raw.get("result") if isinstance(raw, dict) else None
+    if not isinstance(result, dict):
+        return {}
+    # R's jsonlite may box scalars as length-1 arrays
+    return {
+        k: v[0] if isinstance(v, list) and len(v) == 1 else v for k, v in result.items()
+    }

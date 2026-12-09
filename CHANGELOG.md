@@ -4,6 +4,17 @@ User-facing changes to codeminer-py, newest first. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The package is alpha
 software, so a minor version can break its interface.
 
+## Unreleased
+
+### Added
+
+- `get_database_description()` describes the database build the API serves,
+  from its new `/database` endpoint.
+- `write_codeminer_settings()` records that build in `provenance.database`, so
+  `use_codeminer_settings()` can say when a file was written against another
+  build. Against an older API without the endpoint, the file leaves it out as
+  before.
+
 ## 0.6.0 - 2026-12-09
 
 ### Added
