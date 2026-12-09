@@ -513,14 +513,24 @@ def _settings_context(metadata, source, database, base_url, required):
 def _api_database_description(base_url):
     """The database build the API serves, for ``provenance.database``.
 
-    The API does not expose this yet, so this returns ``None`` and the
-    provenance leaves ``database`` out (it is optional in the format). When
-    codeminer.api serves the build description (``built_at``,
-    ``schema_version``, ``built_with_codeminer_version``,
-    ``built_with_sha``), fetch it here: both :func:`write_codeminer_settings`
-    and :func:`use_codeminer_settings` read it through this function.
+    Both :func:`write_codeminer_settings` and :func:`use_codeminer_settings`
+    read it through this function. The description is optional in the
+    format, so ``None`` (and the provenance leaves ``database`` out) when the
+    database records no build, the API cannot be reached, or the API is too
+    old to have a ``/database`` endpoint. An error from the API is not
+    shown, since nothing fails.
     """
-    return None
+    from ._client import get_database_description
+    from ._conditions import _console
+
+    with _console.capture() as captured:
+        try:
+            database = get_database_description(base_url=base_url)
+        except CodeMinerError:
+            return None
+    # Replay any warnings or messages from a successful request
+    sys.stderr.write(captured.get())
+    return database or None
 
 
 def _source_label(url: str) -> str:

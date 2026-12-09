@@ -52,6 +52,7 @@ quartodoc:
       contents:
         - check_api_connection
         - get_codeminer_metadata
+        - get_database_description
     - title: "Settings files"
       desc: "Save, share and apply table versions and column filters as JSON"
       contents:

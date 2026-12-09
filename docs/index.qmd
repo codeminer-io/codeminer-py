@@ -246,7 +246,10 @@ used when the file was written, and `use_codeminer_settings(path, pinned=True)`
 applies it, to reproduce a result exactly.
 
 The writer asks the API what every table resolves to (its `/metadata`
-endpoint), and records the API's host in the file, never its full URL.
+endpoint), and records the API's host in the file, never its full URL, along
+with the database build the API serves (its `/database` endpoint, also
+available as `get_database_description()`). `use_codeminer_settings()` says
+when a file was written against another build.
 `use_codeminer_settings()` checks the file against the same tables: unknown
 code types, versions or filter values warn, as do columns the database now
 filters by default that the file would leave unfiltered. Use `strict=True` to

@@ -37,6 +37,7 @@ from ._client import (
     RELATIONSHIP_TYPES_TO,
     check_api_connection,
     get_codeminer_metadata,
+    get_database_description,
     get_relationship_tree,
 )
 from ._codelist import CodeList
@@ -70,6 +71,7 @@ __all__ = [
     "MAP",
     "check_api_connection",
     "get_codeminer_metadata",
+    "get_database_description",
     "get_relationship_tree",
     "OR",
     "AND",

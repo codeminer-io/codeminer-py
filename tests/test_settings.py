@@ -647,9 +647,94 @@ class TestApi:
         monkeypatch.setattr(
             "codeminer._client.get_codeminer_metadata", lambda *a, **k: raw
         )
+        monkeypatch.setattr(
+            "codeminer._client.get_database_description", lambda *a, **k: {}
+        )
         path = write_codeminer_settings(
             tmp_path / "s.json", base_url="https://u:p@api.example.org:8443/x"
         )
         doc = json.loads(Path(path).read_text())
         assert doc["provenance"]["source"] == "api.example.org:8443"
         assert doc["resolved"]["lookup_version"]["SNOMED CT"] == "v2"
+
+
+class TestApiDatabase:
+    """provenance.database comes from the API's /database endpoint."""
+
+    @pytest.fixture
+    def api(self, monkeypatch):
+        """Serve /metadata from the dummy tables and /database from ``responses``."""
+        from unittest.mock import MagicMock
+
+        responses = {}
+        raw = {"result": {k: v.to_dict("records") for k, v in metadata().items()}}
+        monkeypatch.setattr(
+            "codeminer._client.get_codeminer_metadata", lambda *a, **k: raw
+        )
+
+        def get(url, **kwargs):
+            assert url.endswith("/database")
+            status, body = responses["database"]
+            resp = MagicMock(status_code=status, text=json.dumps(body))
+            resp.json.return_value = body
+            return resp
+
+        monkeypatch.setattr("codeminer._helpers.requests.get", get)
+        return responses
+
+    def written(self, tmp_path):
+        path = write_codeminer_settings(
+            tmp_path / "s.json", base_url="http://api.example.org"
+        )
+        return json.loads(Path(path).read_text())["provenance"]
+
+    def test_records_database(self, tmp_path, api):
+        api["database"] = (
+            200,
+            {
+                "result": {"schema_version": "5", "built_at": "2026-12-01T09:00:00Z"},
+                "warnings": [["Warnings: 0"]],
+                "messages": [["Messages: 0"]],
+            },
+        )
+        database = self.written(tmp_path)["database"]
+        assert database == {"built_at": "2026-12-01T09:00:00Z", "schema_version": "5"}
+        assert list(database) == ["built_at", "schema_version"]
+
+    def test_empty_database_left_out(self, tmp_path, api):
+        api["database"] = (200, {"result": {}, "warnings": [], "messages": []})
+        assert "database" not in self.written(tmp_path)
+
+    def test_older_api_without_endpoint(self, tmp_path, api, capsys):
+        api["database"] = (404, {"error": "404 - Resource Not Found"})
+        assert "database" not in self.written(tmp_path)
+        assert "404" not in capsys.readouterr().err
+
+    def test_use_reports_other_build(self, api, capsys):
+        api["database"] = (200, {"result": {"built_at": "2027-01-01T00:00:00Z"}})
+        with pytest.warns(CodeMinerSettingsWarning):
+            use_codeminer_settings(fixture("example.json"))
+        err = capsys.readouterr().err
+        assert "2026-12-01T09:00:00Z" in err and "2027-01-01T00:00:00Z" in err
+
+    def test_unreachable_database_is_none(self, monkeypatch):
+        import requests
+
+        from codeminer._settings import _api_database_description
+
+        def refuse(*a, **k):
+            raise requests.ConnectionError("refused")
+
+        monkeypatch.setattr("codeminer._helpers.requests.get", refuse)
+        assert _api_database_description("http://127.0.0.1:9") is None
+
+
+def test_get_database_description_unboxes():
+    from unittest.mock import MagicMock, patch
+
+    body = {"result": {"built_with_sha": ["abc123"]}, "warnings": [], "messages": []}
+    resp = MagicMock(status_code=200, text=json.dumps(body))
+    resp.json.return_value = body
+    with patch("codeminer._helpers.requests.get", return_value=resp) as get:
+        assert codeminer.get_database_description() == {"built_with_sha": "abc123"}
+    assert get.call_args.args[0].endswith("/database")
