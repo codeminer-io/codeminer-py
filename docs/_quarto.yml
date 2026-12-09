@@ -13,6 +13,8 @@ website:
     left:
       - text: "Reference"
         href: reference/index.qmd
+      - text: "Changelog"
+        href: changelog.qmd
 
 quartodoc:
   style: pkgdown
