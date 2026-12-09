@@ -50,6 +50,15 @@ quartodoc:
       contents:
         - check_api_connection
         - get_codeminer_metadata
+    - title: "Settings files"
+      desc: "Save, share and apply table versions and column filters as JSON"
+      contents:
+        - write_codeminer_settings
+        - read_codeminer_settings
+        - use_codeminer_settings
+        - CodeMinerSettings
+        - CodeMinerSettingsError
+        - CodeMinerSettingsWarning
     - title: "Combinators"
       desc: "Infix operators for combining code lists"
       contents:

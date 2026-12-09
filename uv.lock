@@ -313,7 +313,7 @@ wheels = [
 
 [[package]]
 name = "codeminer"
-version = "0.5.0"
+version = "0.6.0"
 source = { editable = "." }
 dependencies = [
     { name = "pandas", version = "2.3.3", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
@@ -327,6 +327,7 @@ dev = [
     { name = "black" },
     { name = "griffe" },
     { name = "ipykernel" },
+    { name = "jsonschema" },
     { name = "pytest" },
     { name = "pytest-cov" },
     { name = "quartodoc" },
@@ -344,6 +345,7 @@ dev = [
     { name = "black" },
     { name = "griffe", specifier = "<2" },
     { name = "ipykernel", specifier = ">=7.2.0" },
+    { name = "jsonschema", specifier = ">=4" },
     { name = "pytest", specifier = ">=7.0" },
     { name = "pytest-cov" },
     { name = "quartodoc" },
