@@ -15,6 +15,7 @@ BNF, walk their hierarchies, map between them, and build codelists as pandas
 data frames.
 
 This package is alpha software, so its interface may change between releases.
+See the [changelog](CHANGELOG.md) for what changed in each version.
 
 ## Installation
 
