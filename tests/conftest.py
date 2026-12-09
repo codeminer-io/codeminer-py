@@ -21,7 +21,11 @@ def success_response():
     return {
         "result": [
             {"code": "J45", "description": "Asthma", "code_type": "icd10"},
-            {"code": "J45.0", "description": "Predominantly allergic asthma", "code_type": "icd10"},
+            {
+                "code": "J45.0",
+                "description": "Predominantly allergic asthma",
+                "code_type": "icd10",
+            },
         ],
         "warnings": [["Warnings: 0"]],
         "messages": [["Messages: 0"]],
@@ -43,7 +47,11 @@ def warning_response():
     """API response with warnings."""
     return {
         "result": [
-            {"code": "E10", "description": "Type 1 diabetes mellitus", "code_type": "icd10"},
+            {
+                "code": "E10",
+                "description": "Type 1 diabetes mellitus",
+                "code_type": "icd10",
+            },
         ],
         "warnings": [
             ["Warnings: 1"],

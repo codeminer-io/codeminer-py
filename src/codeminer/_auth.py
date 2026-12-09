@@ -36,10 +36,7 @@ class AuthStrategy:
         return self.fn(request_kwargs)
 
     def __repr__(self) -> str:
-        return (
-            f"<AuthStrategy kind={self.kind!r} "
-            f"description={self.description!r}>"
-        )
+        return f"<AuthStrategy kind={self.kind!r} " f"description={self.description!r}>"
 
 
 def auth_none() -> AuthStrategy:

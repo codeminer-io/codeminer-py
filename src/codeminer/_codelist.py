@@ -67,8 +67,7 @@ class CodeList(pd.DataFrame):
             )
 
         non_char = [
-            c for c in REQUIRED_COLUMNS
-            if not pd.api.types.is_string_dtype(self[c])
+            c for c in REQUIRED_COLUMNS if not pd.api.types.is_string_dtype(self[c])
         ]
         if non_char:
             raise ValueError(
@@ -110,4 +109,4 @@ class CodeList(pd.DataFrame):
     def _repr_html_(self) -> str:
         header_html = "<br>".join(self._header_lines())
         body = super()._repr_html_() or ""
-        return f'<div>{header_html}</div>\n{body}'
+        return f"<div>{header_html}</div>\n{body}"
