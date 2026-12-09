@@ -17,6 +17,8 @@ data frames.
 This package is alpha software, so its interface may change between releases.
 See the [changelog](CHANGELOG.md) for what changed in each version.
 
+Documentation: <https://codeminer-io.github.io/codeminer-py/>
+
 ## Installation
 
 Requires Python 3.10 or later. The package is not on PyPI yet, so install it from
