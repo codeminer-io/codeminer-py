@@ -202,7 +202,8 @@ class TestRELATIONSHIP_TYPES:
 
 class TestMaxNodes:
     @pytest.mark.parametrize(
-        "func", [CHILDREN, N_CHILDREN, PARENTS, N_PARENTS, ATTRIBUTES_FOR, HAS_ATTRIBUTES]
+        "func",
+        [CHILDREN, N_CHILDREN, PARENTS, N_PARENTS, ATTRIBUTES_FOR, HAS_ATTRIBUTES],
     )
     def test_sent_to_server(self, func, success_response):
         with _mock_post(success_response) as mock:
@@ -271,6 +272,7 @@ class TestCheckApiConnection:
 
     def test_returns_false_on_failure(self):
         import requests as req_lib
+
         with patch(
             "codeminer._client.requests.get",
             side_effect=req_lib.ConnectionError("refused"),
@@ -287,7 +289,9 @@ class TestGetCodeminerMetadata:
     def test_default_requests_all_types(self, metadata_response):
         with _mock_get(metadata_response) as mock:
             get_codeminer_metadata()
-            params = mock.call_args.kwargs.get("params", mock.call_args[1].get("params", {}))
+            params = mock.call_args.kwargs.get(
+                "params", mock.call_args[1].get("params", {})
+            )
             assert params["type"] == "lookup,mapping,relationship"
 
     def test_return_raw(self, metadata_response):

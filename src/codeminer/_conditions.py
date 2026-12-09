@@ -170,6 +170,4 @@ def _raise_api_error(parsed_error, status_code):
         short_msg = str(error_message)
         _console.print(f"\n[bold red]Error[/bold red] ({error_type}): {short_msg}")
 
-    raise CodeMinerError(
-        short_msg, error_type=error_type, error_message=error_message
-    )
+    raise CodeMinerError(short_msg, error_type=error_type, error_message=error_message)

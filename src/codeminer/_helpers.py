@@ -80,9 +80,7 @@ def _collect_codes(
         df = codes[0]
 
         if "code" not in df.columns:
-            raise ValueError(
-                "DataFrame must have a 'code' column."
-            )
+            raise ValueError("DataFrame must have a 'code' column.")
 
         codes_list = df["code"].astype(str).tolist()
 
@@ -182,18 +180,14 @@ def _api_request(
         try:
             err = response.json()
         except ValueError:
-            raise CodeMinerError(
-                f"API error {response.status_code}: {response.text}"
-            )
+            raise CodeMinerError(f"API error {response.status_code}: {response.text}")
 
         if "error" in err:
             # Replay any warnings/messages that came with the error
             _print_conditions(err)
             _raise_api_error(err["error"], response.status_code)
         else:
-            raise CodeMinerError(
-                f"API error {response.status_code}: {err}"
-            )
+            raise CodeMinerError(f"API error {response.status_code}: {err}")
 
     # Empty body
     if not response.text:

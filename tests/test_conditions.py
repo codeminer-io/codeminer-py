@@ -22,11 +22,13 @@ class TestFormatCondition:
         assert "ℹ" in lines[0]
 
     def test_multiple_bullets(self):
-        lines = _format_condition({
-            "x": "Error message",
-            "i": "Some info",
-            "*": "A bullet",
-        })
+        lines = _format_condition(
+            {
+                "x": "Error message",
+                "i": "Some info",
+                "*": "A bullet",
+            }
+        )
         assert len(lines) == 3
 
     def test_unknown_bullet_type(self):
