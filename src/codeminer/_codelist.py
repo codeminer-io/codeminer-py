@@ -66,8 +66,12 @@ class CodeList(pd.DataFrame):
                 f"Required: {list(REQUIRED_COLUMNS)}."
             )
 
+        # Drop missing values first: pandas 2 stores strings with None as object
+        # dtype, which is_string_dtype() rejects, so NAs are reported below.
         non_char = [
-            c for c in REQUIRED_COLUMNS if not pd.api.types.is_string_dtype(self[c])
+            c
+            for c in REQUIRED_COLUMNS
+            if not pd.api.types.is_string_dtype(self[c].dropna())
         ]
         if non_char:
             raise ValueError(
