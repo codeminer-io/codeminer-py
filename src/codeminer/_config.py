@@ -118,6 +118,24 @@ class CodeMinerConfig:
         """Reset all options to their defaults."""
         self.__init__()
 
+    def update(self, **options):
+        """Set several options at once.
+
+        Takes the dict :func:`use_codeminer_settings` returns, so
+        ``config.update(**old)`` restores the previous settings.
+
+        Examples
+        --------
+        >>> config.update(code_type="ICD-10", lookup_version="UKB v4")
+        """
+        unknown = [name for name in options if name not in _OPTIONS]
+        if unknown:
+            raise AttributeError(
+                f"config has no option {unknown[0]!r}. Options: {', '.join(_OPTIONS)}"
+            )
+        for name, value in options.items():
+            setattr(self, name, value)
+
     def __repr__(self):
         attrs = ", ".join(f"{k}={v!r}" for k, v in self.__dict__.items())
         return f"CodeMinerConfig({attrs})"
