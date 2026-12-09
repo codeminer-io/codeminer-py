@@ -7,7 +7,7 @@ Search strategies may be composed using infix operators::
     )
 """
 
-__version__ = "0.4.0"
+__version__ = "0.6.0"
 
 from ._auth import (
     AuthStrategy,
@@ -42,7 +42,17 @@ from ._client import (
 from ._codelist import CodeList
 from ._combinators import AND, NOT, OR
 from ._config import config, with_col_filters, with_type
-from .exceptions import CodeMinerError
+from ._settings import (
+    CodeMinerSettings,
+    read_codeminer_settings,
+    use_codeminer_settings,
+    write_codeminer_settings,
+)
+from .exceptions import (
+    CodeMinerError,
+    CodeMinerSettingsError,
+    CodeMinerSettingsWarning,
+)
 
 __all__ = [
     "DESCRIPTION",
@@ -69,6 +79,12 @@ __all__ = [
     "with_type",
     "with_col_filters",
     "CodeMinerError",
+    "read_codeminer_settings",
+    "use_codeminer_settings",
+    "write_codeminer_settings",
+    "CodeMinerSettings",
+    "CodeMinerSettingsError",
+    "CodeMinerSettingsWarning",
     "AuthStrategy",
     "auth_none",
     "auth_dev_user",

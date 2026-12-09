@@ -207,6 +207,53 @@ with with_col_filters({"relationship": {"SNOMED CT": None}}):
     )
 ```
 
+### Settings files
+
+A settings file saves `config.lookup_version`, `config.relationship_version`,
+`config.map_version` and `config.col_filters` as JSON, so they can be kept with
+a project's recipes or shared with a colleague. The format is the codeminer R
+package's (see its [settings files
+article](https://codeminer-io.github.io/codeminer/articles/settings-files.html)),
+so a file written in R can be used in Python and the other way round.
+`config.code_type`, `config.map_from`, `config.map_to` and the limits are not
+saved.
+
+```python
+import codeminer
+from codeminer import (
+    read_codeminer_settings, use_codeminer_settings, write_codeminer_settings
+)
+
+codeminer.config.map_version = {"Read v3 > ICD-10": "UKB v4"}
+codeminer.config.col_filters = {
+    "mapping": {"Read v3 > ICD-10": {"mapping_status": ["E"]}}
+}
+write_codeminer_settings("settings.json", description="Exact Read v3 to ICD-10 maps")
+
+# Read and check a file without changing the config
+read_codeminer_settings("settings.json")
+
+# In a recipe's setup block
+old = use_codeminer_settings("settings.json")
+codeminer.config.update(**old)  # restores the previous settings
+```
+
+`use_codeminer_settings()` replaces all four settings: one the file does not
+set goes back to `"latest"` or the default filters. A file holds the settings
+twice. `settings` is the config as set, so a table left on `"latest"` follows
+the database as new versions are added. `resolved` records what every table
+used when the file was written, and `use_codeminer_settings(path, pinned=True)`
+applies it, to reproduce a result exactly.
+
+The writer asks the API what every table resolves to (its `/metadata`
+endpoint), and records the API's host in the file, never its full URL.
+`use_codeminer_settings()` checks the file against the same tables: unknown
+code types, versions or filter values warn, as do columns the database now
+filters by default that the file would leave unfiltered. Use `strict=True` to
+refuse such a file instead. In a file, `null` means "don't filter" (`None` in
+`config.col_filters`), an absent entry means "use the defaults", and `[]`
+keeps no rows.
+
 ### Passing previous results
 
 Functions accept DataFrames from previous queries. The code type is

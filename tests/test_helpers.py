@@ -8,7 +8,12 @@ import pandas as pd
 import pytest
 
 from codeminer import CodeList
-from codeminer._helpers import _get_base_url, _collect_codes, _api_request, _serialize_body
+from codeminer._helpers import (
+    _get_base_url,
+    _collect_codes,
+    _api_request,
+    _serialize_body,
+)
 from codeminer.exceptions import CodeMinerError
 
 
@@ -63,10 +68,12 @@ class TestCollectCodes:
         assert inferred_type is None
 
     def test_dataframe_input(self):
-        df = pd.DataFrame({
-            "code": ["J45", "E11"],
-            "code_type": ["icd10", "icd10"],
-        })
+        df = pd.DataFrame(
+            {
+                "code": ["J45", "E11"],
+                "code_type": ["icd10", "icd10"],
+            }
+        )
         codes, inferred_type = _collect_codes(df)
         assert codes == ["J45", "E11"]
         assert inferred_type == "icd10"
@@ -77,26 +84,32 @@ class TestCollectCodes:
             _collect_codes(df)
 
     def test_dataframe_multiple_types_raises(self):
-        df = pd.DataFrame({
-            "code": ["J45", "12345"],
-            "code_type": ["icd10", "sct"],
-        })
+        df = pd.DataFrame(
+            {
+                "code": ["J45", "12345"],
+                "code_type": ["icd10", "sct"],
+            }
+        )
         with pytest.raises(ValueError, match="multiple code types"):
             _collect_codes(df)
 
     def test_dataframe_type_conflict_raises(self):
-        df = pd.DataFrame({
-            "code": ["J45"],
-            "code_type": ["icd10"],
-        })
+        df = pd.DataFrame(
+            {
+                "code": ["J45"],
+                "code_type": ["icd10"],
+            }
+        )
         with pytest.raises(ValueError, match="conflicts"):
             _collect_codes(df, type="sct")
 
     def test_dataframe_type_matches(self):
-        df = pd.DataFrame({
-            "code": ["J45"],
-            "code_type": ["icd10"],
-        })
+        df = pd.DataFrame(
+            {
+                "code": ["J45"],
+                "code_type": ["icd10"],
+            }
+        )
         codes, inferred_type = _collect_codes(df, type="icd10")
         assert codes == ["J45"]
         assert inferred_type == "icd10"
@@ -175,6 +188,7 @@ class TestApiRequest:
     @patch("codeminer._helpers.requests.post")
     def test_connection_error(self, mock_post):
         import requests as req
+
         mock_post.side_effect = req.ConnectionError("Connection refused")
         with pytest.raises(CodeMinerError, match="Failed to connect"):
             _api_request("/CODES", body_params={"codes": ["J45"]})
@@ -209,7 +223,9 @@ class TestApiRequest:
         assert isinstance(result, CodeList)
 
     @patch("codeminer._helpers.requests.get")
-    def test_returns_plain_dataframe_for_metadata_shape(self, mock_get, metadata_response):
+    def test_returns_plain_dataframe_for_metadata_shape(
+        self, mock_get, metadata_response
+    ):
         # /metadata payload lacks 'code' and 'description' columns,
         # so _wrap should return a plain DataFrame, not a CodeList.
         mock_get.return_value = _mock_response(metadata_response)

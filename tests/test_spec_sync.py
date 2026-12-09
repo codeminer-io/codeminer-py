@@ -65,9 +65,7 @@ def openapi_spec():
 def test_all_endpoints_have_python_functions(openapi_spec):
     """Every POST endpoint in the spec should have a corresponding Python function."""
     spec_paths = openapi_spec.get("paths", {})
-    post_endpoints = {
-        path for path, methods in spec_paths.items() if "post" in methods
-    }
+    post_endpoints = {path for path, methods in spec_paths.items() if "post" in methods}
 
     python_endpoints = set(ENDPOINT_FUNCTIONS.keys())
     missing = post_endpoints - python_endpoints - INTERNAL_ENDPOINTS
@@ -128,6 +126,6 @@ def test_parameter_names_match(openapi_spec):
         api_params -= {"req", "res"}
 
         missing_in_python = api_params - py_params
-        assert not missing_in_python, (
-            f"{endpoint}: API params not in Python function: {missing_in_python}"
-        )
+        assert (
+            not missing_in_python
+        ), f"{endpoint}: API params not in Python function: {missing_in_python}"
