@@ -44,7 +44,7 @@ write_example <- function(dir) {
     digits = NA
   )
   options(
-    codeminer.lookup_version = "UKB v4",
+    codeminer.lookup_version = c("ICD-10" = "UKB v4"),
     codeminer.map_version = c("ICD-10 > Read v3" = "UKB v4"),
     codeminer.col_filters = list(
       mapping = list(

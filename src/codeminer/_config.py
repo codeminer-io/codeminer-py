@@ -64,9 +64,11 @@ class CodeMinerConfig:
         :func:`MAP`, which has its own ``map_from`` and ``map_to`` defaults.
         Mirrors R's ``codeminer.code_type`` option.
     lookup_version : str | dict[str, str]
-        Default lookup table version: one string for every code type, or a
-        dict keyed by code type (code types it does not name resolve to
-        ``"latest"``). Mirrors R's ``codeminer.lookup_version`` option.
+        Default lookup table version: ``"latest"``, or a dict keyed by code
+        type such as ``{"ICD-10": "UKB v4"}`` (code types it does not name
+        resolve to ``"latest"``). A version must name the table it applies
+        to, so any other string is an error at the first call that reads it.
+        Mirrors R's ``codeminer.lookup_version`` option.
     relationship_version : str | dict[str, str]
         Default relationship table version.
     map_version : str | dict[str, str]
@@ -95,9 +97,9 @@ class CodeMinerConfig:
 
     def __init__(self):
         self.code_type: str | None = None
-        self.lookup_version: str = "latest"
-        self.relationship_version: str = "latest"
-        self.map_version: str = "latest"
+        self.lookup_version: str | dict[str, str] = "latest"
+        self.relationship_version: str | dict[str, str] = "latest"
+        self.map_version: str | dict[str, str] = "latest"
         self.map_from: str | None = None
         self.map_to: str | None = None
         self.base_url: str | None = None
@@ -126,7 +128,7 @@ class CodeMinerConfig:
 
         Examples
         --------
-        >>> config.update(code_type="ICD-10", lookup_version="UKB v4")
+        >>> config.update(code_type="ICD-10", lookup_version={"ICD-10": "UKB v4"})
         """
         unknown = [name for name in options if name not in _OPTIONS]
         if unknown:
@@ -190,10 +192,11 @@ def _resolve_version(value, config_attr, key):
     """Resolve a table version: explicit version > config entry for ``key`` > ``"latest"``.
 
     ``"latest"`` (the argument default) means "use the config". The config
-    attribute may be a string (every key) or a dict keyed by code type, or by
+    attribute is ``"latest"`` or a dict keyed by code type, or by
     ``"from > to"`` for ``map_version`` (matched in either direction). Keys
     the dict does not name resolve to ``"latest"``, which the server turns
-    into the latest registered version.
+    into the latest registered version. Any other string is refused, as R
+    refuses it: a version must name the table it applies to.
     """
     if not isinstance(value, _Unset) and value != "latest":
         return value
@@ -201,7 +204,13 @@ def _resolve_version(value, config_attr, key):
     if option is None or option == "latest":
         return "latest"
     if isinstance(option, str):
-        return option
+        example = "Read v3 > ICD-10" if config_attr == "map_version" else "ICD-10"
+        raise ValueError(
+            f"config.{config_attr} = {option!r} does not say which table it "
+            "applies to. Use a dict keyed by "
+            + ('"from > to"' if config_attr == "map_version" else "code type")
+            + f", such as {{{example!r}: {option!r}}}."
+        )
     if isinstance(option, dict):
         if key is None:
             return "latest"
@@ -217,7 +226,7 @@ def _resolve_version(value, config_attr, key):
                 return option[candidate]
         return "latest"
     raise TypeError(
-        f"config.{config_attr} must be a version string or a dict keyed by "
+        f'config.{config_attr} must be "latest" or a dict keyed by '
         f"code type; got {type(option).__name__}"
     )
 

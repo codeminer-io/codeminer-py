@@ -15,6 +15,18 @@ software, so a minor version can break its interface.
   build. Against an older API without the endpoint, the file leaves it out as
   before.
 
+### Changed
+
+- **Breaking:** a version must name the table it applies to, as in the
+  codeminer R package. `config.lookup_version`, `config.relationship_version`
+  and `config.map_version` take `"latest"` or a dict keyed by code type
+  (`"from > to"` for mappings), such as `{"ICD-10": "UKB v4"}`. Any other
+  string, which used to apply to every table, now raises `ValueError` at the
+  first call that reads it. A settings file with such a string is refused
+  with `CodeMinerSettingsError` (`codeminer_settings_invalid`), and one with
+  `"latest"` reads as if the field were left out. The `*_version` arguments
+  of the query functions are unchanged.
+
 ## 0.6.0 - 2026-12-09
 
 ### Added

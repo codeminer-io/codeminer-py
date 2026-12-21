@@ -201,9 +201,19 @@ class TestReadExamples:
         }
         assert list(x.settings["col_filters"]["mapping"]) == ["ICD-10 > Read v3"]
 
-    def test_every_key(self):
-        x = read_codeminer_settings(fixture("every-key.json"))
-        assert x.settings == {"lookup_version": "UKB v4"}
+    def test_empty_table_entry_is_kept(self):
+        x = read_codeminer_settings(fixture("empty-table.json"))
+        assert x.settings == {"col_filters": {"lookup": {"SNOMED CT": {}}}}
+
+    def test_unnamed_version_is_refused(self):
+        with pytest.raises(CodeMinerSettingsError) as e:
+            read_codeminer_settings(fixture("unnamed-version.json"))
+        assert e.value.error_type == "codeminer_settings_invalid"
+        assert 'as in {"ICD-10": "UKB v4"}' in str(e.value)
+
+    def test_latest_version_reads_as_left_out(self):
+        x = read_codeminer_settings(fixture("latest-version.json"))
+        assert x.settings == {}
 
     def test_unregistered_reads(self):
         x = read_codeminer_settings(fixture("unregistered.json"))
@@ -270,7 +280,7 @@ class TestReadMalformed:
             (
                 '{"format": "codeminer_settings", "format_version": 1,'
                 ' "settings": {"lookup_version": {}}}',
-                "version string",
+                "object of version strings",
             ),
             (
                 '{"format": "codeminer_settings", "format_version": 1,'
@@ -421,7 +431,7 @@ class TestWrite:
         assert read_codeminer_settings(path).settings == {}
 
     def test_round_trip(self, tmp_path):
-        config.lookup_version = "UKB v4"
+        config.lookup_version = {"ICD-10": "UKB v4"}
         config.col_filters = {
             "mapping": {"Read v3 > ICD-10": {"mapping_status": []}},
             "relationship": {"SNOMED CT": None},
@@ -429,7 +439,7 @@ class TestWrite:
         path = write_codeminer_settings(tmp_path / "s.json", metadata=metadata())
         config.reset()
         use_codeminer_settings(path, metadata=metadata())
-        assert config.lookup_version == "UKB v4"
+        assert config.lookup_version == {"ICD-10": "UKB v4"}
         assert config.col_filters == {
             "mapping": {"Read v3 > ICD-10": {"mapping_status": []}},
             "relationship": {"SNOMED CT": None},

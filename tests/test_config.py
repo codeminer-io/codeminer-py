@@ -216,7 +216,7 @@ class TestConfigIntegration:
         assert config.map_to == "icd10"
 
     def test_config_lookup_version(self, success_response):
-        config.lookup_version = "2024-01"
+        config.lookup_version = {"icd10": "2024-01"}
         with patch(
             "codeminer._helpers.requests.post",
             return_value=_make_response(success_response),
