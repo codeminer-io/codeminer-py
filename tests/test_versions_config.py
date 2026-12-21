@@ -30,10 +30,17 @@ class TestResolveVersion:
         config.lookup_version = "latest"
         assert _resolve_version("latest", "lookup_version", "ICD-10") == "latest"
 
-    def test_string_applies_to_every_key(self):
+    def test_string_without_a_table_is_refused(self):
         config.lookup_version = "UKB v4"
-        assert _resolve_version("latest", "lookup_version", "ICD-10") == "UKB v4"
-        assert _resolve_version("latest", "lookup_version", "Read v3") == "UKB v4"
+        with pytest.raises(ValueError, match=r"\{'ICD-10': 'UKB v4'\}"):
+            _resolve_version("latest", "lookup_version", "ICD-10")
+        config.map_version = "v2"
+        with pytest.raises(ValueError, match=r"\{'Read v3 > ICD-10': 'v2'\}"):
+            _resolve_version("latest", "map_version", "Read v2 > ICD-10")
+
+    def test_explicit_version_is_not_checked_against_the_config(self):
+        config.lookup_version = "UKB v4"
+        assert _resolve_version("UKB v5", "lookup_version", "ICD-10") == "UKB v5"
 
     def test_dict_applies_per_key(self):
         config.lookup_version = {"ICD-10": "UKB v4"}

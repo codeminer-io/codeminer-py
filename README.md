@@ -198,7 +198,7 @@ codeminer.config.reset()
 |---|---|---|
 | `code_type` | `None` | Code type, not used by `MAP()` |
 | `map_from`, `map_to` | `None` | Source and target code types for `MAP()` |
-| `lookup_version` | `"latest"` | Lookup table version: one string for every code type, or a dict keyed by code type such as `{"SNOMED CT": "uk_sct2mo_43.1.0"}` (unnamed code types resolve to `"latest"`) |
+| `lookup_version` | `"latest"` | Lookup table version: `"latest"`, or a dict keyed by code type such as `{"SNOMED CT": "uk_sct2mo_43.1.0"}` (unnamed code types resolve to `"latest"`). A version must name its table, so any other string is an error |
 | `relationship_version` | `"latest"` | Relationship table version, likewise |
 | `map_version` | `"latest"` | Mapping table version, likewise, keyed `"from > to"` |
 | `max_traversal_nodes` | `20000` | Default `max_nodes` for hierarchy and attribute queries. The server applies no cap of its own |

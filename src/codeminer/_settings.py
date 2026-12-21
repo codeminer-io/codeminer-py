@@ -89,9 +89,8 @@ class CodeMinerSettings:
     ----------
     settings : dict
         The settings as set. Holds any of ``lookup_version``,
-        ``relationship_version`` and ``map_version`` (a version string for
-        every table, or a dict keyed by code type, or ``"from > to"`` for
-        mappings) and ``col_filters`` (``None`` for no filtering, or a
+        ``relationship_version`` and ``map_version`` (a dict keyed by code
+        type, or ``"from > to"`` for mappings) and ``col_filters`` (``None`` for no filtering, or a
         table-keyed dict). A setting the file leaves out is absent: the
         latest versions, or the default filters.
     resolved : dict | None
@@ -692,8 +691,6 @@ def _version_for_key(value, table_type, key) -> str:
     """A table's version from a version setting, or ``"latest"``."""
     if value is None:
         return "latest"
-    if isinstance(value, str):
-        return value.strip()
     if table_type == "mapping":
         value = {_normalise_mapping_key(k): v for k, v in value.items()}
     for candidate in _candidate_keys(table_type, key):
@@ -797,14 +794,6 @@ def _check_tables(layer, tables, warn=True) -> list[str]:
     for field_name, table_type in VERSION_TYPES.items():
         value = layer.get(field_name)
         if value is None:
-            continue
-        of_type = [t for t in tables if t["type"] == table_type]
-        if isinstance(value, str):
-            known = {v for t in of_type for v in t["versions"]}
-            if value != "latest" and value not in known:
-                bullets.append(
-                    f'{field_name}: no {table_type} table has version "{value}".'
-                )
             continue
         for key, version in value.items():
             table = _find_table(tables, table_type, key)
@@ -1044,7 +1033,7 @@ def _layer_to_json(layer: dict) -> dict:
         value = layer.get(field_name)
         if value is None:
             continue
-        out[field_name] = value if isinstance(value, str) else _sorted(value)
+        out[field_name] = _sorted(value)
     if "col_filters" in layer:
         col_filters = layer["col_filters"]
         if col_filters is None:
@@ -1209,9 +1198,11 @@ def _layer_from_json(x, where: str, keep_none_columns: bool) -> dict:
     out = {}
     for field_name, table_type in VERSION_TYPES.items():
         if field_name in x:
-            out[field_name] = _version_from_json(
+            versions = _version_from_json(
                 x[field_name], table_type, f"{where}.{field_name}"
             )
+            if versions is not None:
+                out[field_name] = versions
     if "col_filters" in x:
         out["col_filters"] = _col_filters_from_json(
             x["col_filters"], f"{where}.col_filters", keep_none_columns
@@ -1220,14 +1211,24 @@ def _layer_from_json(x, where: str, keep_none_columns: bool) -> dict:
 
 
 def _version_from_json(value, table_type, where):
+    """Versions keyed by table, or ``None`` for the string ``"latest"``,
+    which means the same as leaving the field out."""
     hint = (
-        f"`{where}` must be a version string or an object of version strings. "
-        "Leave it out for the latest versions."
+        f"`{where}` must be an object of version strings, keyed by "
+        + ('"from > to"' if table_type == "mapping" else "code type")
+        + ". Leave it out for the latest versions."
     )
     if isinstance(value, str):
         if not value.strip():
             raise _ShapeError(f"`{where}`: version strings must not be empty.")
-        return value.strip()
+        if value.strip() == "latest":
+            return None
+        example = "Read v3 > ICD-10" if table_type == "mapping" else "ICD-10"
+        raise _ShapeError(
+            f'`{where}` is the version "{value.strip()}" on its own. A version '
+            "must name the table it applies to, as in "
+            f'{{"{example}": "{value.strip()}"}}.'
+        )
     if not (
         isinstance(value, dict)
         and value

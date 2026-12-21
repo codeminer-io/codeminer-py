@@ -120,7 +120,7 @@ Available config options:
 | Option | Default | Description |
 |---|---|---|
 | `config.code_type` | `None` | Default code type (not used by MAP) |
-| `config.lookup_version` | `"latest"` | Lookup table version: one string for every code type, or a dict keyed by code type (unnamed code types resolve to `"latest"`) |
+| `config.lookup_version` | `"latest"` | Lookup table version: `"latest"`, or a dict keyed by code type (unnamed code types resolve to `"latest"`). A version must name its table, so any other string is an error |
 | `config.relationship_version` | `"latest"` | Relationship table version, likewise |
 | `config.map_version` | `"latest"` | Mapping table version, likewise, keyed `"from > to"` |
 | `config.max_traversal_nodes` | `20000` | Default `max_nodes` for hierarchy and attribute queries. The server applies no cap of its own |
@@ -138,8 +138,7 @@ Explicit function arguments always take priority over config values.
 number (alphabetical order when a version has no digits). The server resolves
 it per request; to see what is registered, use `get_codeminer_metadata()`. To
 run against particular versions, set the config once in the setup block, as
-a string for every code type or a dict per code type, mirroring R's
-`codeminer.*_version` options:
+a dict keyed by code type, mirroring R's `codeminer.*_version` options:
 
 ```python
 codeminer.config.lookup_version = {"SNOMED CT": "uk_sct2mo_43.1.0"}

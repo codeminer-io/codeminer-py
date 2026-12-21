@@ -107,7 +107,7 @@ def test_r_file_reads_in_python(r_written):
 
 def test_python_writes_what_r_writes(r_written, tmp_path):
     """The same settings and tables give the same file, apart from provenance."""
-    config.lookup_version = "UKB v4"
+    config.lookup_version = {"ICD-10": "UKB v4"}
     config.map_version = {"ICD-10 > Read v3": "UKB v4"}
     config.col_filters = {
         "mapping": {
