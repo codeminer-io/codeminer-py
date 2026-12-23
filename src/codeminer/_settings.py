@@ -21,7 +21,7 @@ import re
 import sys
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
-from typing import Any, Callable
+from typing import Any, Callable, Literal
 from urllib.parse import urlsplit
 
 import pandas as pd
@@ -68,8 +68,8 @@ _TOP_LEVEL_FIELDS = (
     "format",
     "format_version",
     "description",
-    "settings",
-    "resolved",
+    "changes",
+    "full",
     "provenance",
 )
 
@@ -87,14 +87,14 @@ class CodeMinerSettings:
 
     Attributes
     ----------
-    settings : dict
-        The settings as set. Holds any of ``lookup_version``,
+    changes : dict
+        What was changed from the database's defaults. Holds any of ``lookup_version``,
         ``relationship_version`` and ``map_version`` (a dict keyed by code
         type, or ``"from > to"`` for mappings) and ``col_filters`` (``None`` for no filtering, or a
         table-keyed dict). A setting the file leaves out is absent: the
         latest versions, or the default filters.
-    resolved : dict | None
-        What every table used when the file was written, in the same shape,
+    full : dict | None
+        Every table as it was when the file was written, in the same shape,
         or ``None`` if the file does not record it. Its filters keep columns
         that are not filtered, as ``None``.
     description : str | None
@@ -105,8 +105,8 @@ class CodeMinerSettings:
         The file the settings were read from.
     """
 
-    settings: dict
-    resolved: dict | None = None
+    changes: dict
+    full: dict | None = None
     description: str | None = None
     provenance: dict | None = None
     path: str | None = field(default=None, compare=False)
@@ -115,17 +115,17 @@ class CodeMinerSettings:
         lines = ["<CodeMinerSettings>"]
         if self.description is not None:
             lines.append(f"Description: {self.description}")
-        lines.append("Settings as set:")
-        lines.extend(f"  {line}" for line in _summary_lines(self.settings))
-        if self.resolved is not None:
+        lines.append("Changes:")
+        lines.extend(f"  {line}" for line in _summary_lines(self.changes))
+        if self.full is not None:
             n = sum(
                 len(v) if isinstance(v, dict) else 1
-                for k, v in self.resolved.items()
+                for k, v in self.full.items()
                 if k in VERSION_TYPES
             )
             lines.append(
-                f"Resolved: versions for {n} table{'' if n == 1 else 's'} "
-                "(applied with `pinned=True`)"
+                f"Full: versions for {n} table{'' if n == 1 else 's'} "
+                '(applied with `apply="full"`)'
             )
         provenance = self.provenance or {}
         if provenance.get("written_at") is not None:
@@ -165,7 +165,7 @@ def read_codeminer_settings(path: str | os.PathLike) -> CodeMinerSettings:
     Returns
     -------
     CodeMinerSettings
-        The file's ``settings``, ``resolved``, ``description`` and
+        The file's ``changes``, ``full``, ``description`` and
         ``provenance``.
 
     Raises
@@ -178,7 +178,7 @@ def read_codeminer_settings(path: str | os.PathLike) -> CodeMinerSettings:
     Examples
     --------
     >>> settings = read_codeminer_settings("settings.json")
-    >>> settings.settings
+    >>> settings.changes
     """
     path = _check_path(path)
     if not os.path.isfile(path):
@@ -202,7 +202,7 @@ def read_codeminer_settings(path: str | os.PathLike) -> CodeMinerSettings:
 
 def use_codeminer_settings(
     x: str | os.PathLike | CodeMinerSettings,
-    pinned: bool = False,
+    apply: Literal["changes", "full"] = "changes",
     strict: bool = False,
     metadata: dict | None = None,
     database: dict | None = None,
@@ -217,12 +217,13 @@ def use_codeminer_settings(
     complete statement of the settings. ``config.code_type``,
     ``config.map_from``, ``config.map_to`` and the limits are never changed.
 
-    By default the file's ``settings`` are applied, so a table left on
-    ``"latest"`` follows the database, and any table that now resolves
-    differently from when the file was written is reported. With
-    ``pinned=True`` the file's ``resolved`` record is applied instead, so
-    every table uses the version and filters it used when the file was
-    written.
+    A file holds the settings twice. ``changes`` is what was changed from
+    the database's defaults, and ``full`` is every table as it was when the
+    file was written. By default ``changes`` is applied, so a table left on
+    ``"latest"`` follows the database, and any table that is now different
+    from when the file was written is reported. With ``apply="full"`` the
+    file's ``full`` settings are applied instead, so every table uses the
+    version and filters it used when the file was written.
 
     The settings are checked against the tables the API serves (from its
     ``/metadata`` endpoint). Unknown code types, versions or filter values
@@ -235,9 +236,11 @@ def use_codeminer_settings(
     x : str | os.PathLike | CodeMinerSettings
         A path to a settings file, or the result of
         :func:`read_codeminer_settings`.
-    pinned : bool
-        Apply the versions and filters every table used when the file was
-        written (``resolved``), rather than the settings as set.
+    apply : {"changes", "full"}
+        Which of the file's two sets of settings to apply: ``"changes"``
+        (the default), what was changed from the database's defaults, or
+        ``"full"``, the version and filters of every table as they were
+        when the file was written.
     strict : bool
         Refuse a file that does not match the database, rather than warn.
         Needs the API to check against.
@@ -262,8 +265,8 @@ def use_codeminer_settings(
     Raises
     ------
     CodeMinerSettingsError
-        If the file is not a valid settings file, if ``pinned=True`` and it
-        records no ``resolved`` settings, or with ``strict=True`` if it does
+        If the file is not a valid settings file, if ``apply="full"`` and it
+        has no ``full`` settings, or with ``strict=True`` if it does
         not match the database (``error_type``
         ``"codeminer_settings_unmatched"``).
 
@@ -271,7 +274,7 @@ def use_codeminer_settings(
     --------
     >>> old = use_codeminer_settings("settings.json")
     >>> codeminer.config.update(**old)  # restore
-    >>> use_codeminer_settings("settings.json", pinned=True)
+    >>> use_codeminer_settings("settings.json", apply="full")
     """
     if isinstance(x, (str, os.PathLike)):
         x = read_codeminer_settings(x)
@@ -280,21 +283,22 @@ def use_codeminer_settings(
             "x must be a path or the result of read_codeminer_settings(); "
             f"got {type(x).__name__}"
         )
-    if pinned and x.resolved is None:
+    if apply not in ("changes", "full"):
+        raise ValueError(f'apply must be "changes" or "full"; got {apply!r}')
+    apply_full = apply == "full"
+    if apply_full and x.full is None:
         raise CodeMinerSettingsError(
-            "This settings file records no `resolved` settings to pin. "
-            "Use `pinned=False` to apply its settings as set.",
+            "This settings file has no `full` settings to apply. "
+            'Use `apply="changes"` to apply its changes.',
             error_type="codeminer_settings_invalid",
         )
-    layer = x.resolved if pinned else x.settings
+    layer = x.full if apply_full else x.changes
 
     context = _settings_context(metadata, None, database, base_url, required=strict)
     tables = context["tables"]
     if tables is not None:
         mismatches = _check_tables(layer, tables, warn=not strict)
-        new_columns = (
-            _new_columns(layer, x.resolved, tables) if x.resolved is not None else []
-        )
+        new_columns = _new_columns(layer, x.full, tables) if x.full is not None else []
         if strict:
             _abort_strict(mismatches, new_columns)
         else:
@@ -302,8 +306,8 @@ def use_codeminer_settings(
 
     old = _set_config(layer)
 
-    if tables is not None and not pinned and x.resolved is not None:
-        _report_drift(x.resolved, layer, tables)
+    if tables is not None and not apply_full and x.full is not None:
+        _report_drift(x.full, layer, tables)
     _report_database((x.provenance or {}).get("database"), context["database"])
     return old
 
@@ -322,10 +326,10 @@ def write_codeminer_settings(
     Mirrors R's ``write_codeminer_settings()``. Writes
     ``config.lookup_version``, ``config.relationship_version``,
     ``config.map_version`` and ``config.col_filters`` as the file's
-    ``settings``: a table left on ``"latest"`` or on its default filters is
-    left out, so it follows the database. The file also records what every
-    table resolves to now (``resolved``), read from the API's table
-    metadata, so it can be applied pinned. ``config.code_type``,
+    ``changes``: a table left on ``"latest"`` or on its default filters is
+    left out, so it follows the database. The file also records every table
+    as it is now (``full``), read from the API's table metadata, so it can
+    be applied with ``apply="full"``. ``config.code_type``,
     ``config.map_from`` and ``config.map_to`` are not saved.
 
     The file is UTF-8 with sorted keys, two-space indents and a trailing
@@ -380,7 +384,7 @@ def write_codeminer_settings(
         raise TypeError("description must be a single string.")
     context = _settings_context(metadata, source, database, base_url, required=True)
     settings = _settings_from_config()
-    resolved = _resolved(
+    full = _full(
         context["tables"],
         lambda table: _version_for_key(
             settings.get(_VERSION_FIELD[table["type"]]), table["type"], table["key"]
@@ -389,7 +393,7 @@ def write_codeminer_settings(
     )
     text = _settings_json(
         settings,
-        resolved,
+        full,
         description=description,
         provenance=_provenance(context["source"], context["database"]),
     )
@@ -731,7 +735,7 @@ def _table_entry(table, version, col_filters):
     }
 
 
-def _resolved(tables, version_of: Callable, col_filters) -> dict:
+def _full(tables, version_of: Callable, col_filters) -> dict:
     """What every table resolves to, as a layer.
 
     Each version field names every table's concrete version, and
@@ -843,12 +847,12 @@ def _check_tables(layer, tables, warn=True) -> list[str]:
     return bullets
 
 
-def _new_columns(layer, resolved, tables) -> list[str]:
+def _new_columns(layer, full, tables) -> list[str]:
     """Columns the database now filters by default that the layer's entries
     leave out.
 
     A table's entry replaces its default filters as a whole, so a column it
-    leaves out is not filtered. The file's ``resolved`` record names every
+    leaves out is not filtered. The file's ``full`` record names every
     column a table could be filtered on when the file was written, so a
     column missing from it is new to the database since. Only columns whose
     defaults leave some value out are reported. Mirrors R's
@@ -857,7 +861,7 @@ def _new_columns(layer, resolved, tables) -> list[str]:
     col_filters = layer.get("col_filters")
     if not isinstance(col_filters, dict):
         return []
-    written = resolved.get("col_filters")
+    written = full.get("col_filters")
     out = []
     for table_type, entries in col_filters.items():
         field_name = _VERSION_FIELD[table_type]
@@ -866,7 +870,7 @@ def _new_columns(layer, resolved, tables) -> list[str]:
                 continue
             keys = _candidate_keys(table_type, key)
             table = _find_table(tables, table_type, key)
-            written_versions = resolved.get(field_name)
+            written_versions = full.get(field_name)
             written_keys = (
                 [k for k in keys if k in written_versions]
                 if isinstance(written_versions, dict)
@@ -934,9 +938,9 @@ def _normalise_entry(entry):
     }
 
 
-def _report_drift(resolved, layer, tables):
+def _report_drift(full, layer, tables):
     """Report tables that now resolve differently from the file's record."""
-    now = _resolved(
+    now = _full(
         tables,
         lambda table: _version_for_key(
             layer.get(_VERSION_FIELD[table["type"]]), table["type"], table["key"]
@@ -945,7 +949,7 @@ def _report_drift(resolved, layer, tables):
     )
     bullets = []
     for field_name, table_type in VERSION_TYPES.items():
-        then = resolved.get(field_name)
+        then = full.get(field_name)
         if not isinstance(then, dict):
             continue
         for key, version in then.items():
@@ -955,7 +959,7 @@ def _report_drift(resolved, layer, tables):
             bullets.append(
                 f'{key} ({table_type}): version "{version}" then, "{current}" now.'
             )
-    then_filters = resolved.get("col_filters")
+    then_filters = full.get("col_filters")
     then_filters = then_filters if isinstance(then_filters, dict) else {}
     now_filters = now.get("col_filters") or {}
     for field_name, table_type in VERSION_TYPES.items():
@@ -963,8 +967,8 @@ def _report_drift(resolved, layer, tables):
         current = now_filters.get(table_type) or {}
         for key in list(dict.fromkeys([*then, *current])):
             then_version = (
-                resolved.get(field_name).get(key)
-                if isinstance(resolved.get(field_name), dict)
+                full.get(field_name).get(key)
+                if isinstance(full.get(field_name), dict)
                 else None
             )
             now_version = (now.get(field_name) or {}).get(key)
@@ -979,7 +983,7 @@ def _report_drift(resolved, layer, tables):
         _inform(
             "Some tables now resolve differently from when the file was written:\n"
             + "\n".join(f"  * {b}" for b in bullets)
-            + "\nUse `pinned=True` to apply the settings as they were."
+            + '\nUse `apply="full"` to apply the settings as they were.'
         )
     return bullets
 
@@ -1060,14 +1064,14 @@ def _layer_to_json(layer: dict) -> dict:
     return _sorted(out)
 
 
-def _settings_json(settings, resolved=None, description=None, provenance=None) -> str:
+def _settings_json(settings, full=None, description=None, provenance=None) -> str:
     """A settings file's text, as R's ``settings_json()`` writes it."""
     doc: dict[str, Any] = {"format": FORMAT_NAME, "format_version": FORMAT_VERSION}
     if description is not None:
         doc["description"] = description
-    doc["settings"] = _layer_to_json(settings)
-    if resolved is not None:
-        doc["resolved"] = _layer_to_json(resolved)
+    doc["changes"] = _layer_to_json(settings)
+    if full is not None:
+        doc["full"] = _layer_to_json(full)
     if provenance is not None:
         doc["provenance"] = _sorted_deep(provenance)
     return _dump(doc) + "\n"
@@ -1140,8 +1144,8 @@ def _parse_settings_json(text: str, path: str = "<text>") -> CodeMinerSettings:
     if version < 1:
         raise invalid("Its `format_version` must be at least 1.")
     _warn_unknown_fields([k for k in doc if k not in _TOP_LEVEL_FIELDS], "the file")
-    if "settings" not in doc:
-        raise invalid("It has no `settings`.")
+    if "changes" not in doc:
+        raise invalid("It has no `changes`.")
     description = doc.get("description")
     if description is not None and not isinstance(description, str):
         raise invalid("Its `description` must be a string.")
@@ -1149,19 +1153,15 @@ def _parse_settings_json(text: str, path: str = "<text>") -> CodeMinerSettings:
     if provenance is not None and not isinstance(provenance, dict):
         raise invalid("Its `provenance` must be an object.")
     try:
-        settings = _layer_from_json(
-            doc["settings"], "settings", keep_none_columns=False
-        )
-        resolved = None
-        if doc.get("resolved") is not None:
-            resolved = _layer_from_json(
-                doc["resolved"], "resolved", keep_none_columns=True
-            )
+        settings = _layer_from_json(doc["changes"], "changes", keep_none_columns=False)
+        full = None
+        if doc.get("full") is not None:
+            full = _layer_from_json(doc["full"], "full", keep_none_columns=True)
     except _ShapeError as e:
         raise invalid(str(e)) from None
     return CodeMinerSettings(
-        settings=settings,
-        resolved=resolved,
+        changes=settings,
+        full=full,
         description=description,
         provenance=provenance,
     )
@@ -1185,12 +1185,12 @@ def _warn_unknown_fields(fields, where):
 
 
 def _layer_from_json(x, where: str, keep_none_columns: bool) -> dict:
-    """A layer (``settings`` or ``resolved``) from parsed JSON.
+    """A layer (``changes`` or ``full``) from parsed JSON.
 
     JSON ``null`` stays ``None`` ("don't filter"): it is never dropped, which
     would turn it into "use the defaults". A column that is ``null`` is
     dropped from ``settings``, where absent means the same, but kept in
-    ``resolved``, to tell a column left unfiltered from one that is new.
+    ``full``, to tell a column left unfiltered from one that is new.
     """
     if not isinstance(x, dict):
         raise _ShapeError(f"`{where}` must be an object.")

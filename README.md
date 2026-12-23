@@ -246,10 +246,11 @@ codeminer.config.update(**old)  # restores the previous settings
 
 `use_codeminer_settings()` replaces all four settings: one the file does not
 set goes back to `"latest"` or the default filters. A file holds the settings
-twice. `settings` is the config as set, so a table left on `"latest"` follows
-the database as new versions are added. `resolved` records what every table
-used when the file was written, and `use_codeminer_settings(path, pinned=True)`
-applies it, to reproduce a result exactly.
+twice. `changes` is what was changed from the database's defaults, so a table
+left on `"latest"` follows the database as new versions are added. `full` is
+every table as it was when the file was written, and
+`use_codeminer_settings(path, apply="full")` applies it, to reproduce a result
+exactly.
 
 The writer asks the API what every table resolves to (its `/metadata`
 endpoint), and records the API's host in the file, never its full URL, along

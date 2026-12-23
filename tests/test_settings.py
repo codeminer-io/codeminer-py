@@ -119,13 +119,13 @@ class TestReadExamples:
         x = read_codeminer_settings(fixture("example.json"))
         assert isinstance(x, CodeMinerSettings)
         assert x.description.startswith("SNOMED CT on one release")
-        assert x.settings == {
+        assert x.changes == {
             "lookup_version": {"SNOMED CT": "uk_sct2mo_43.1.0"},
             "relationship_version": {"SNOMED CT": "uk_sct2mo_43.1.0"},
             "col_filters": {"relationship": {"SNOMED CT": None}},
         }
-        assert x.resolved["map_version"] == {"Read v3 > ICD-10": "UKB v4"}
-        assert x.resolved["col_filters"]["lookup"]["SNOMED CT"]["moduleId_concept"] == [
+        assert x.full["map_version"] == {"Read v3 > ICD-10": "UKB v4"}
+        assert x.full["col_filters"]["lookup"]["SNOMED CT"]["moduleId_concept"] == [
             "999000011000001104",
             "900000000000207008",
         ]
@@ -133,45 +133,45 @@ class TestReadExamples:
         assert x.path == str(fixture("example.json"))
 
     def test_null_whole(self):
-        assert read_codeminer_settings(fixture("null-whole.json")).settings == {
+        assert read_codeminer_settings(fixture("null-whole.json")).changes == {
             "col_filters": None
         }
 
     def test_null_table(self):
         x = read_codeminer_settings(fixture("null-table.json"))
-        assert x.settings["col_filters"] == {"relationship": {"SNOMED CT": None}}
+        assert x.changes["col_filters"] == {"relationship": {"SNOMED CT": None}}
 
     def test_null_column_means_unfiltered(self):
         x = read_codeminer_settings(fixture("null-column.json"))
-        assert x.settings["col_filters"] == {
+        assert x.changes["col_filters"] == {
             "lookup": {"SNOMED CT": {"active_concept": ["1"]}}
         }
 
-    def test_null_column_kept_in_resolved(self):
+    def test_null_column_kept_in_full(self):
         x = read_codeminer_settings(fixture("example.json"))
-        assert x.resolved["col_filters"]["relationship"] == {"SNOMED CT": None}
+        assert x.full["col_filters"]["relationship"] == {"SNOMED CT": None}
 
     def test_absent(self):
-        assert read_codeminer_settings(fixture("absent.json")).settings == {}
+        assert read_codeminer_settings(fixture("absent.json")).changes == {}
 
     def test_absent_table(self):
         x = read_codeminer_settings(fixture("absent-table.json"))
-        assert x.settings == {"col_filters": {"relationship": {}}}
+        assert x.changes == {"col_filters": {"relationship": {}}}
 
     def test_one_value(self):
-        entry = read_codeminer_settings(fixture("one-value.json")).settings[
+        entry = read_codeminer_settings(fixture("one-value.json")).changes[
             "col_filters"
         ]["lookup"]["SNOMED CT"]
         assert entry == {"active_concept": ["1"], "active_description": ["1"]}
 
     def test_empty_array_differs_from_null(self):
-        entry = read_codeminer_settings(fixture("empty-array.json")).settings[
+        entry = read_codeminer_settings(fixture("empty-array.json")).changes[
             "col_filters"
         ]["lookup"]["SNOMED CT"]
         assert entry == {"active_concept": []}
 
     def test_large_identifier_kept_exactly(self):
-        entry = read_codeminer_settings(fixture("large-identifier.json")).settings[
+        entry = read_codeminer_settings(fixture("large-identifier.json")).changes[
             "col_filters"
         ]["lookup"]["SNOMED CT"]
         assert entry == {"moduleId_concept": ["999000011000001104"]}
@@ -180,7 +180,7 @@ class TestReadExamples:
         with pytest.warns(CodeMinerSettingsWarning, match="Quote values") as record:
             x = read_codeminer_settings(fixture("number-small.json"))
         assert settings_warnings(record) == ["codeminer_settings_number"]
-        assert x.settings["col_filters"]["lookup"]["SNOMED CT"] == {
+        assert x.changes["col_filters"]["lookup"]["SNOMED CT"] == {
             "active_concept": ["1"]
         }
 
@@ -191,19 +191,19 @@ class TestReadExamples:
 
     def test_keys_normalised(self):
         x = read_codeminer_settings(fixture("keys.json"))
-        assert x.settings["lookup_version"] == {
+        assert x.changes["lookup_version"] == {
             "Read v2 drugs": "UKB v4",
             "DM+D": "UKB v4",
         }
-        assert set(x.settings["map_version"]) == {
+        assert set(x.changes["map_version"]) == {
             "ICD-10 > Read v3",
             "Read v2 > ICD-10",
         }
-        assert list(x.settings["col_filters"]["mapping"]) == ["ICD-10 > Read v3"]
+        assert list(x.changes["col_filters"]["mapping"]) == ["ICD-10 > Read v3"]
 
     def test_empty_table_entry_is_kept(self):
         x = read_codeminer_settings(fixture("empty-table.json"))
-        assert x.settings == {"col_filters": {"lookup": {"SNOMED CT": {}}}}
+        assert x.changes == {"col_filters": {"lookup": {"SNOMED CT": {}}}}
 
     def test_unnamed_version_is_refused(self):
         with pytest.raises(CodeMinerSettingsError) as e:
@@ -213,16 +213,16 @@ class TestReadExamples:
 
     def test_latest_version_reads_as_left_out(self):
         x = read_codeminer_settings(fixture("latest-version.json"))
-        assert x.settings == {}
+        assert x.changes == {}
 
     def test_unregistered_reads(self):
         x = read_codeminer_settings(fixture("unregistered.json"))
-        assert x.settings["lookup_version"]["Not a code type"] == "v1"
+        assert x.changes["lookup_version"]["Not a code type"] == "v1"
 
     def test_unknown_fields_warn(self):
         with pytest.warns(CodeMinerSettingsWarning) as record:
             x = read_codeminer_settings(fixture("unknown-field.json"))
-        assert x.settings == {}
+        assert x.changes == {}
         messages = [str(w.message) for w in record]
         assert any("future_field" in m for m in messages)
         assert any("future_setting" in m for m in messages)
@@ -234,7 +234,7 @@ class TestReadExamples:
         assert e.value.error_type == "codeminer_settings_too_new"
 
     def test_bom_ignored(self):
-        assert read_codeminer_settings(fixture("bom.json")).settings == {
+        assert read_codeminer_settings(fixture("bom.json")).changes == {
             "col_filters": None
         }
 
@@ -260,61 +260,61 @@ class TestReadMalformed:
             ("[1, 2]", "must be a JSON object"),
             ("{not json", "not a valid"),
             (
-                '{"format": "codeminer_settings", "format_version": 1.5, "settings": {}}',
+                '{"format": "codeminer_settings", "format_version": 1.5, "changes": {}}',
                 "whole number",
             ),
             (
-                '{"format": "codeminer_settings", "format_version": 0, "settings": {}}',
+                '{"format": "codeminer_settings", "format_version": 0, "changes": {}}',
                 "at least 1",
             ),
-            ('{"format": "codeminer_settings", "format_version": 1}', "no `settings`"),
+            ('{"format": "codeminer_settings", "format_version": 1}', "no `changes`"),
             (
-                '{"format": "codeminer_settings", "format_version": 1, "settings": []}',
+                '{"format": "codeminer_settings", "format_version": 1, "changes": []}',
                 "must be an object",
             ),
             (
-                '{"format": "codeminer_settings", "format_version": 1, "settings": {},'
+                '{"format": "codeminer_settings", "format_version": 1, "changes": {},'
                 ' "description": 1}',
                 "description",
             ),
             (
                 '{"format": "codeminer_settings", "format_version": 1,'
-                ' "settings": {"lookup_version": {}}}',
+                ' "changes": {"lookup_version": {}}}',
                 "object of version strings",
             ),
             (
                 '{"format": "codeminer_settings", "format_version": 1,'
-                ' "settings": {"lookup_version": ""}}',
+                ' "changes": {"lookup_version": ""}}',
                 "empty",
             ),
             (
                 '{"format": "codeminer_settings", "format_version": 1,'
-                ' "settings": {"map_version": {"ICD-10": "v1"}}}',
+                ' "changes": {"map_version": {"ICD-10": "v1"}}}',
                 "from > to",
             ),
             (
                 '{"format": "codeminer_settings", "format_version": 1,'
-                ' "settings": {"col_filters": {"lookups": {}}}}',
+                ' "changes": {"col_filters": {"lookups": {}}}}',
                 "unknown table type",
             ),
             (
                 '{"format": "codeminer_settings", "format_version": 1,'
-                ' "settings": {"col_filters": {"lookup": {"ICD-10": ["E"]}}}}',
+                ' "changes": {"col_filters": {"lookup": {"ICD-10": ["E"]}}}}',
                 "object or null",
             ),
             (
                 '{"format": "codeminer_settings", "format_version": 1,'
-                ' "settings": {"col_filters": {"lookup": {"ICD-10": {"c": true}}}}}',
+                ' "changes": {"col_filters": {"lookup": {"ICD-10": {"c": true}}}}}',
                 "array of strings",
             ),
             (
                 '{"format": "codeminer_settings", "format_version": 1,'
-                ' "settings": {"col_filters": {"lookup": {"ICD-10": {"c": [null]}}}}}',
+                ' "changes": {"col_filters": {"lookup": {"ICD-10": {"c": [null]}}}}}',
                 "array of strings",
             ),
             (
                 '{"format": "codeminer_settings", "format_version": 1,'
-                ' "settings": {"col_filters": {"lookup": {"ICD-10": {"c": [1.5]}}}}}',
+                ' "changes": {"col_filters": {"lookup": {"ICD-10": {"c": [1.5]}}}}}',
                 "holds a number",
             ),
         ],
@@ -339,7 +339,7 @@ class TestReadMalformed:
     def test_str_summarises(self):
         text = str(read_codeminer_settings(fixture("example.json")))
         assert "relationship SNOMED CT: unfiltered" in text
-        assert "Resolved: versions for 4 tables" in text
+        assert "Full: versions for 4 tables" in text
 
 
 # ---------------------------------------------------------------------------
@@ -348,7 +348,7 @@ class TestReadMalformed:
 
 
 class TestWrite:
-    def test_writes_settings_and_resolved(self, tmp_path):
+    def test_writes_changes_and_full(self, tmp_path):
         config.lookup_version = {"SNOMED CT": "v1"}
         config.map_version = {"ICD-10>Read v3": "UKB v4"}
         config.col_filters = {
@@ -363,11 +363,11 @@ class TestWrite:
             "format",
             "format_version",
             "description",
-            "settings",
-            "resolved",
+            "changes",
+            "full",
             "provenance",
         ]
-        assert doc["settings"] == {
+        assert doc["changes"] == {
             "col_filters": {
                 "lookup": {"SNOMED CT": {"active_concept": ["1"]}},
                 "relationship": {"SNOMED CT": None},
@@ -375,11 +375,11 @@ class TestWrite:
             "lookup_version": {"SNOMED CT": "v1"},
             "map_version": {"ICD-10 > Read v3": "UKB v4"},
         }
-        resolved = doc["resolved"]
-        assert resolved["lookup_version"] == {"ICD-10": "UKB v4", "SNOMED CT": "v1"}
-        assert resolved["relationship_version"] == {"SNOMED CT": "v1"}
-        assert resolved["map_version"] == {"Read v3 > ICD-10": "UKB v4"}
-        assert resolved["col_filters"] == {
+        full = doc["full"]
+        assert full["lookup_version"] == {"ICD-10": "UKB v4", "SNOMED CT": "v1"}
+        assert full["relationship_version"] == {"SNOMED CT": "v1"}
+        assert full["map_version"] == {"Read v3 > ICD-10": "UKB v4"}
+        assert full["col_filters"] == {
             "lookup": {"SNOMED CT": {"active_concept": ["1"]}},
             "mapping": {"Read v3 > ICD-10": {"mapping_status": ["E", "G", "D"]}},
             "relationship": {"SNOMED CT": None},
@@ -391,9 +391,9 @@ class TestWrite:
     def test_latest_and_default_left_out(self, tmp_path):
         path = write_codeminer_settings(tmp_path / "s.json", metadata=metadata())
         doc = json.loads(Path(path).read_text(encoding="utf-8"))
-        assert doc["settings"] == {}
-        assert doc["resolved"]["lookup_version"]["SNOMED CT"] == "v2"
-        assert doc["resolved"]["col_filters"]["lookup"]["SNOMED CT"] == {
+        assert doc["changes"] == {}
+        assert doc["full"]["lookup_version"]["SNOMED CT"] == "v2"
+        assert doc["full"]["col_filters"]["lookup"]["SNOMED CT"] == {
             "active_concept": ["1"],
             "moduleId": ["a"],
         }
@@ -404,8 +404,8 @@ class TestWrite:
         config.col_filters = None
         path = write_codeminer_settings(tmp_path / "s.json", metadata=metadata())
         doc = json.loads(Path(path).read_text(encoding="utf-8"))
-        assert doc["settings"] == {"col_filters": None}
-        assert doc["resolved"]["col_filters"]["lookup"]["SNOMED CT"] is None
+        assert doc["changes"] == {"col_filters": None}
+        assert doc["full"]["col_filters"]["lookup"]["SNOMED CT"] is None
 
     def test_text_layout(self, tmp_path):
         config.col_filters = {
@@ -428,7 +428,7 @@ class TestWrite:
             write_codeminer_settings(path, metadata=metadata())
         assert e.value.error_type == "codeminer_settings_exists"
         write_codeminer_settings(path, overwrite=True, metadata=metadata())
-        assert read_codeminer_settings(path).settings == {}
+        assert read_codeminer_settings(path).changes == {}
 
     def test_round_trip(self, tmp_path):
         config.lookup_version = {"ICD-10": "UKB v4"}
@@ -519,18 +519,18 @@ class TestUse:
         use_codeminer_settings(x, metadata=metadata())
         assert config.col_filters == {"relationship": {"SNOMED CT": None}}
 
-    def test_pinned_applies_resolved(self):
+    def test_full_applies_every_table(self):
         with pytest.warns(CodeMinerSettingsWarning):
             use_codeminer_settings(
-                fixture("example.json"), pinned=True, metadata=metadata()
+                fixture("example.json"), apply="full", metadata=metadata()
             )
         assert config.map_version == {"Read v3 > ICD-10": "UKB v4"}
         # Unfiltered columns are dropped from the config: absent means the same
         assert config.col_filters["relationship"] == {"SNOMED CT": None}
 
-    def test_pinned_needs_resolved(self):
-        with pytest.raises(CodeMinerSettingsError, match="no `resolved`"):
-            use_codeminer_settings(fixture("absent.json"), pinned=True)
+    def test_full_needs_full_settings(self):
+        with pytest.raises(CodeMinerSettingsError, match="no `full`"):
+            use_codeminer_settings(fixture("absent.json"), apply="full")
 
     def test_unmatched_warns_and_applies(self):
         with pytest.warns(CodeMinerSettingsWarning) as record:
@@ -544,7 +544,7 @@ class TestUse:
 
     def test_unknown_value_warns(self):
         x = CodeMinerSettings(
-            settings={
+            changes={
                 "lookup_version": {"SNOMED CT": "v1"},
                 "col_filters": {"lookup": {"SNOMED CT": {"active_concept": ["9"]}}},
             }
@@ -562,7 +562,7 @@ class TestUse:
         assert config.lookup_version == "v1"
 
     def test_mapping_matched_in_either_direction(self):
-        x = CodeMinerSettings(settings={"map_version": {"ICD-10 > Read v3": "UKB v4"}})
+        x = CodeMinerSettings(changes={"map_version": {"ICD-10 > Read v3": "UKB v4"}})
         with warnings.catch_warnings():
             warnings.simplefilter("error", CodeMinerSettingsWarning)
             use_codeminer_settings(x, strict=True, metadata=metadata())
@@ -590,17 +590,17 @@ class TestNewColumnsAndDrift:
         )
         err = capsys.readouterr().err
         assert 'SNOMED CT (lookup): version "v1" then, "v2" now.' in err
-        assert "pinned=True" in err
+        assert 'apply="full"' in err
 
     def test_new_column_strict_refuses(self, old_file):
         with pytest.raises(CodeMinerSettingsError, match="would not be filtered"):
             use_codeminer_settings(old_file, strict=True, metadata=metadata())
         assert config.col_filters == "default"
 
-    def test_pinned_has_no_new_column(self, old_file):
+    def test_full_has_no_new_column(self, old_file):
         with warnings.catch_warnings():
             warnings.simplefilter("error", CodeMinerSettingsWarning)
-            use_codeminer_settings(old_file, pinned=True, metadata=metadata())
+            use_codeminer_settings(old_file, apply="full", metadata=metadata())
         assert config.lookup_version["SNOMED CT"] == "v1"
 
     def test_column_left_unfiltered_on_purpose_is_not_new(self, tmp_path):
@@ -665,7 +665,7 @@ class TestApi:
         )
         doc = json.loads(Path(path).read_text())
         assert doc["provenance"]["source"] == "api.example.org:8443"
-        assert doc["resolved"]["lookup_version"]["SNOMED CT"] == "v2"
+        assert doc["full"]["lookup_version"]["SNOMED CT"] == "v2"
 
 
 class TestApiDatabase:
