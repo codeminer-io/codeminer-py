@@ -23,8 +23,8 @@ redump <- function(input, output) {
     return(invisible())
   }
   text <- codeminer:::settings_json(
-    x$settings,
-    x$resolved,
+    x$changes,
+    x$full,
     description = x$description,
     provenance = x$provenance
   )

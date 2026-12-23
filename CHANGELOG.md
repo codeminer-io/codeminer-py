@@ -17,6 +17,13 @@ software, so a minor version can break its interface.
 
 ### Changed
 
+- **Breaking:** a settings file's two sets of settings are named `changes`
+  (was `settings`) and `full` (was `resolved`), in the file and on
+  `CodeMinerSettings`, following the R package. `changes` is what was changed
+  from the database's defaults, and `full` is every table as it was when the
+  file was written. A file written with the earlier names is refused.
+- **Breaking:** `use_codeminer_settings()` takes `apply="changes"` (the
+  default) or `apply="full"` in place of `pinned=False` and `pinned=True`.
 - **Breaking:** a version must name the table it applies to, as in the
   codeminer R package. `config.lookup_version`, `config.relationship_version`
   and `config.map_version` take `"latest"` or a dict keyed by code type

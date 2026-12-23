@@ -75,7 +75,7 @@ def _python_redump(path):
             x = read_codeminer_settings(path)
         except CodeMinerSettingsError:
             return "ERROR"
-    return _settings_json(x.settings, x.resolved, x.description, x.provenance)
+    return _settings_json(x.changes, x.full, x.description, x.provenance)
 
 
 @pytest.mark.parametrize(
@@ -98,10 +98,10 @@ def test_examples_read_the_same(tmp_path, name):
 def test_r_file_reads_in_python(r_written):
     path = r_written / "settings.json"
     x = read_codeminer_settings(path)
-    assert x.settings["map_version"] == {"ICD-10 > Read v3": "UKB v4"}
+    assert x.changes["map_version"] == {"ICD-10 > Read v3": "UKB v4"}
     # Python writes the same layers back byte for byte
     assert _settings_json(
-        x.settings, x.resolved, x.description, x.provenance
+        x.changes, x.full, x.description, x.provenance
     ) == path.read_text(encoding="utf-8")
 
 
